@@ -1,3 +1,11 @@
+/**
+ * 配置中心专用的数据 hooks。
+ *
+ * 这个文件曾经有 38 个 hook，其中 25 个是 `hooks/use*.ts` 各域 hook 的重复实现，
+ * 而且 query key 大小写还不一致（`oneBotStatus` vs `onebotStatus`），
+ * 导致两套缓存互相失效不到。现在只保留 ConfigPanel 真正在用的那部分，
+ * 账号/平台/插件/日志等请统一用 `hooks/useAccounts.ts` 一族。
+ */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../services/api';
 import {
@@ -73,309 +81,10 @@ export function useAccounts() {
   });
 }
 
-export function useCreateAccount() {
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: (account: { name: string; appId: string; appSecret: string }) =>
-      api<BotAccount>('/api/accounts', {
-        method: 'POST',
-        body: JSON.stringify(account),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
-    },
-  });
-}
-
-export function useCreateOneBotAccount() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (account: { name: string; selfId: string }) =>
-      api<BotAccount>('/api/onebot/accounts', {
-        method: 'POST',
-        body: JSON.stringify(account),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
-      queryClient.invalidateQueries({ queryKey: queryKeys.onebotStatus });
-    },
-  });
-}
-
-export function useToggleAccount() {
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: ({ accountId, action }: { accountId: string; action: 'start' | 'stop' }) =>
-      api(`/api/accounts/${accountId}/${action}`, { method: 'POST' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
-      queryClient.invalidateQueries({ queryKey: queryKeys.onebotStatus });
-      queryClient.invalidateQueries({ queryKey: queryKeys.onebotConnections });
-    },
-  });
-}
-
-// 会话相关 hooks
-export function useConversations(accountId: string | null) {
-  return useQuery({
-    queryKey: queryKeys.conversations(accountId || 'all'),
-    queryFn: () => {
-      if (!accountId) return { items: [] };
-      return api<{ items: Conversation[] }>(`/api/conversations?accountId=${accountId}`);
-    },
-    enabled: !!accountId,
-    select: (data) => data.items,
-  });
-}
-
-// 消息相关 hooks
-export function useMessages(conversationId: string | null, limit = 50, before?: string) {
-  return useQuery({
-    queryKey: [...queryKeys.messages(conversationId || ''), { limit, before }],
-    queryFn: () => {
-      if (!conversationId) return { items: [], hasMore: false };
-      const params = new URLSearchParams({ limit: String(limit) });
-      if (before) params.set('before', before);
-      return api<{ items: ChatMessage[]; hasMore: boolean }>(
-        `/api/conversations/${conversationId}/messages?${params}`
-      );
-    },
-    enabled: !!conversationId,
-  });
-}
-
-export function useSendMessage() {
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: (params: {
-      accountId: string;
-      targetType: 'user' | 'group';
-      targetId: string;
-      text: string;
-    }) =>
-      api<{ accepted: boolean; messageId: string; conversationId: string; messageStatus?: 'sent' | 'failed' }>(
-        '/api/messages/send',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(params),
-        }
-      ),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.conversations(variables.accountId) });
-    },
-  });
-}
-
-// 平台状态 hooks
-export function usePlatformStatus() {
-  return useQuery({
-    queryKey: queryKeys.platformStatus,
-    queryFn: () => api<PlatformStatus>('/api/platform/status'),
-    refetchInterval: 5000,
-  });
-}
-
-export function usePlatformLogs(limit = 100) {
-  return useQuery({
-    queryKey: queryKeys.platformLogs,
-    queryFn: () => api<{ items: PlatformLog[] }>(`/api/platform/logs?limit=${limit}`),
-    select: (data) => data.items,
-    refetchInterval: 5000,
-  });
-}
-
-export function useOneBotStatus() {
-  return useQuery({
-    queryKey: queryKeys.onebotStatus,
-    queryFn: () => api<OneBotStatusOverview>('/api/onebot/status'),
-    refetchInterval: 5000,
-  });
-}
-
-export function useOneBotConnections() {
-  return useQuery({
-    queryKey: queryKeys.onebotConnections,
-    queryFn: () => api<{ items: OneBotConnectionInfo[] }>('/api/onebot/connections'),
-    select: (data) => data.items,
-    refetchInterval: 5000,
-  });
-}
-
-export function useConnectPlatform() {
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: (accountId: string) =>
-      api('/api/platform/connect', {
-        method: 'POST',
-        body: JSON.stringify({ accountId }),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.platformStatus });
-      queryClient.invalidateQueries({ queryKey: queryKeys.platformLogs });
-    },
-  });
-}
-
-export function useDisconnectPlatform() {
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: () =>
-      api('/api/platform/disconnect', { method: 'POST', body: JSON.stringify({}) }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.platformStatus });
-      queryClient.invalidateQueries({ queryKey: queryKeys.platformLogs });
-    },
-  });
-}
-
-export function useCreateOneBotToken() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (payload: { accountId: string; name: string }) =>
-      api<OneBotCreateTokenResponse>('/api/onebot/tokens', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.onebotStatus });
-      queryClient.invalidateQueries({ queryKey: queryKeys.onebotConnections });
-    },
-  });
-}
-
-// 配置 hooks
-export function useConfig() {
-  return useQuery({
-    queryKey: queryKeys.config,
-    queryFn: () => api<AppConfig>('/api/config'),
-  });
-}
-
-export function useSaveConfig() {
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: (config: AppConfig) =>
-      api('/api/config', { method: 'POST', body: JSON.stringify(config) }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.config });
-    },
-  });
-}
-
-// 日志 hooks
-export function useLogs(type: 'all' | 'framework' | 'plugin' | 'openapi' | 'config' = 'all', limit = 200) {
-  return useQuery({
-    queryKey: queryKeys.logs(type),
-    queryFn: () => api<{ items: SystemLog[] }>(`/api/logs?type=${type}&limit=${limit}`),
-    select: (data) => data.items,
-    refetchInterval: 5000,
-  });
-}
-
-// 统计 hooks
-export function useStatistics() {
-  return useQuery({
-    queryKey: queryKeys.statistics,
-    queryFn: () => api<{ snapshot: StatisticsSnapshot }>('/api/statistics'),
-    select: (data) => data.snapshot,
-    refetchInterval: 5000,
-  });
-}
-
-// 插件 hooks
 export function usePlugins() {
   return useQuery({
     queryKey: queryKeys.plugins,
     queryFn: () => api<{ items: PluginInfo[] }>('/api/plugins'),
-    select: (data) => data.items,
-  });
-}
-
-export function useCreatePlugin() {
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: (plugin: { name: string; description: string; version: string }) =>
-      api('/api/plugins', { method: 'POST', body: JSON.stringify(plugin) }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.plugins });
-    },
-  });
-}
-
-export function useTogglePlugin() {
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: (pluginId: string) =>
-      api(`/api/plugins/${pluginId}/toggle`, { method: 'POST' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.plugins });
-    },
-  });
-}
-
-// OpenAPI hooks
-export function useOpenApiTokens() {
-  return useQuery({
-    queryKey: queryKeys.openApiTokens,
-    queryFn: () => api<{ enabled: boolean; items: OpenApiTokenView[] }>('/api/openapi/tokens'),
-  });
-}
-
-export function useCreateOpenApiToken() {
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: (name: string) =>
-      api<{ token: string; name: string }>('/api/openapi/tokens', {
-        method: 'POST',
-        body: JSON.stringify({ name }),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.openApiTokens });
-    },
-  });
-}
-
-export function useToggleOpenApiToken() {
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: (tokenId: string) =>
-      api(`/api/openapi/tokens/${tokenId}/toggle`, { method: 'POST' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.openApiTokens });
-    },
-  });
-}
-
-export function useDeleteOpenApiToken() {
-  const queryClient = useQueryClient();
-  
-  return useMutation({
-    mutationFn: (tokenId: string) =>
-      api(`/api/openapi/tokens/${tokenId}`, { method: 'DELETE' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.openApiTokens });
-    },
-  });
-}
-
-// 快捷回复 hooks
-export function useQuickReplies() {
-  return useQuery({
-    queryKey: queryKeys.quickReplies,
-    queryFn: () => api<{ items: QuickReply[] }>('/api/quick-replies'),
     select: (data) => data.items,
   });
 }
@@ -385,7 +94,6 @@ export const pluginPermissionKeys = {
   matrix: (accountId: string) => ['pluginPermissions', accountId] as const,
 };
 
-// 插件权限矩阵 hooks
 export function usePluginPermissionMatrix(accountId: string | null) {
   return useQuery({
     queryKey: pluginPermissionKeys.matrix(accountId || ''),
@@ -563,13 +271,5 @@ export function useRemoveYunzaiAdmin() {
       queryClient.invalidateQueries({ queryKey: ['yunzaiPermission'] });
       queryClient.invalidateQueries({ queryKey: queryKeys.config });
     },
-  });
-}
-
-export function useCheckUpdates() {
-  return useQuery({
-    queryKey: ['pluginUpdates'],
-    queryFn: () => api('/api/plugins/market/check-updates'),
-    enabled: false,
   });
 }

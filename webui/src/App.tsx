@@ -55,6 +55,9 @@ const OpenApiPanel = React.lazy(() =>
 const PluginsPanel = React.lazy(() =>
   import('./modules/plugins/PluginsPanel').then((m) => ({ default: m.PluginsPanel }))
 );
+const YunzaiPanel = React.lazy(() =>
+  import('./modules/yunzai/YunzaiPanel').then((m) => ({ default: m.YunzaiPanel }))
+);
 
 type LogType = 'all' | 'framework' | 'plugin' | 'openapi' | 'config';
 
@@ -72,6 +75,7 @@ const SKELETON_MAP: Record<MenuKey, React.ReactNode> = {
   statistics: <StatisticsPanelSkeleton />,
   openapi: <GenericSkeleton />,
   plugins: <PluginsPanelSkeleton />,
+  yunzai: <GenericSkeleton />,
 };
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -437,6 +441,8 @@ function App() {
             }}
           />
         );
+      case 'yunzai':
+        return <YunzaiPanel />;
       default:
         return null;
     }

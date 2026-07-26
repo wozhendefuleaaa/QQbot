@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { OpenApiTokenView } from '../types';
-import { api } from '../services/api';
+import { api, hasAuthToken } from '../services/api';
 
 export function useOpenApi() {
   const queryClient = useQueryClient();
@@ -8,6 +8,7 @@ export function useOpenApi() {
   const { data: openApiData } = useQuery({
     queryKey: ['openApi'],
     queryFn: () => api<{ enabled: boolean; items: OpenApiTokenView[] }>('/api/openapi/tokens'),
+    enabled: hasAuthToken(),
     refetchInterval: 30000,
   });
 

@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState, useRef } from 'react';
-import { api } from '../../services/api';
-import { BotAccount, ChatMessage, Conversation, PlatformStatus, QuickReply } from '../../types';
+import { toast } from 'sonner';
+import { api, apiUpload } from '../../services/api';
+import { BotAccount, ChatMessage, Conversation, PeerType, PlatformStatus, QuickReply } from '../../types';
 import { useSSE } from '../../hooks/useSSE';
 import { useSwipeBack } from '../../hooks/useSwipe';
 import { AccountNav } from './AccountNav';
@@ -24,8 +25,12 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [sendForm, setSendForm] = useState({
-    targetType: 'user' as 'user' | 'group',
+  const [sendForm, setSendForm] = useState<{
+    targetType: PeerType;
+    targetId: string;
+    text: string;
+  }>({
+    targetType: 'user',
     targetId: '',
     text: ''
   });
@@ -184,15 +189,17 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
     }
   }, [selectedConversation, loadMessages]);
 
-  // 发送消息
-  const sendMessage = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!sendForm.targetId || !sendForm.text || loading) return;
+  /**
+   * 实际的发送逻辑。抽出来是为了让"重试"能直接复用 ——
+   * 旧实现的重试靠 `document.querySelector('.msg-input-area')` 找表单，
+   * 而这个类名在仓库里根本不存在。
+   */
+  const doSendMessage = async (text: string) => {
+    if (!sendForm.targetId || !text || loading) return;
 
-    // 确定使用哪个账号发送
     const activeAccountId = filterAccountId || (selectedConversation?.accountId) || platformStatus.connectedAccountId;
     if (!activeAccountId) {
-      alert('请先选择一个账号或连接平台');
+      toast.error('请先选择一个账号或连接平台');
       return;
     }
 
@@ -205,12 +212,13 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
       accountId: activeAccountId,
       conversationId: selectedConversation?.id || '',
       direction: 'out',
-      text: sendForm.text,
+      text,
+      segments: [{ type: 'text', text }],
       createdAt: new Date().toISOString(),
       status: 'pending'
     };
 
-    // 先显示消息
+    // 乐观更新：先把消息显示出来
     setMessages((prev) => [...prev, tempMsg]);
     setSendForm((prev) => ({ ...prev, text: '' }));
 
@@ -246,17 +254,20 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
         await loadMessages(selectedConversation.id);
       }
     } catch (error) {
-      console.error('发送消息失败:', error);
-      // 更新消息状态为失败
       setMessages((prev) =>
         prev.map((m) =>
           m.id === tempMsgId ? { ...m, status: 'failed' as const } : m
         )
       );
-      alert('发送失败: ' + (error instanceof Error ? error.message : String(error)));
+      toast.error(`发送失败：${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setLoading(false);
     }
+  };
+
+  const sendMessage = async (e: FormEvent) => {
+    e.preventDefault();
+    await doSendMessage(sendForm.text);
   };
 
   // 回复消息
@@ -284,18 +295,15 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
       text: msg.text
     }));
 
-    // 延迟触发发送
-    setTimeout(() => {
-      const form = document.querySelector('.msg-input-area') as HTMLFormElement;
-      if (form) {
-        form.requestSubmit();
-      }
-    }, 100);
+    // 旧实现靠 document.querySelector('.msg-input-area') 找表单，
+    // 而这个类名在整个仓库里根本不存在，重试点了等于什么都没发生。
+    // 改为直接复用发送逻辑。
+    void doSendMessage(msg.text);
   };
 
   // 撤回消息
   const handleRecall = async (messageId: string) => {
-    if (!confirm('确定要撤回这条消息吗？')) return;
+    if (!window.confirm('确定要撤回这条消息吗？撤回后对方也将看不到。')) return;
 
     try {
       const res = await api<{ success: boolean; message?: string }>(`/api/messages/${messageId}`, {
@@ -306,29 +314,29 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
         // 从本地消息列表中移除
         setMessages((prev) => prev.filter((m) => m.id !== messageId));
       } else {
-        alert(res.message || '撤回失败');
+        toast.error(res.message || '撤回失败');
       }
     } catch (err) {
       console.error('撤回消息失败:', err);
-      alert('撤回消息失败');
+      toast.error('撤回消息失败');
     }
   };
 
   // 上传图片
   const handleUploadImage = async (file: File) => {
     if (!selectedConversation) {
-      alert('请先选择会话');
+      toast.error('请先选择会话');
       return;
     }
 
     const account = accounts.find((a) => a.id === selectedConversation.accountId);
     if (!account) {
-      alert('找不到对应账号');
+      toast.error('找不到对应账号');
       return;
     }
 
     if (!platformStatus.connected || platformStatus.connectedAccountId !== selectedConversation.accountId) {
-      alert('平台未连接，无法发送图片');
+      toast.error('平台未连接，无法发送图片');
       return;
     }
 
@@ -339,31 +347,34 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
       formData.append('targetId', selectedConversation.peerId);
       formData.append('targetType', selectedConversation.peerType);
 
-      const res = await fetch('/api/messages/upload-image', {
-        method: 'POST',
-        body: formData
-      });
-
-      const data = await res.json();
+      // 走 apiUpload 而不是裸 fetch —— 后者没有 Authorization 头，必然 401
+      const data = await apiUpload<{
+        success: boolean;
+        messageId: string;
+        fileInfo?: string;
+        error?: string;
+      }>('/api/messages/upload-image', formData);
 
       if (data.success) {
-        // 添加新消息到列表
         const newMsg: ChatMessage = {
           id: data.messageId,
           conversationId: selectedConversation.id,
           accountId: selectedConversation.accountId,
           direction: 'out',
           text: '[图片]',
+          // 保留 image 段，前端才能真正渲染出图而不是显示 [图片] 字样
+          segments: [{ type: 'image', fileInfo: data.fileInfo, file: URL.createObjectURL(file) }],
           createdAt: new Date().toISOString(),
           status: 'sent'
         };
         setMessages((prev) => [...prev, newMsg]);
+        toast.success('图片已发送');
       } else {
-        alert(data.error || '图片发送失败');
+        toast.error(data.error || '图片发送失败');
       }
     } catch (err) {
-      console.error('上传图片失败:', err);
-      alert('上传图片失败');
+      toast.error(`上传图片失败：${err instanceof Error ? err.message : String(err)}`);
+      toast.error('上传图片失败');
     }
   };
 

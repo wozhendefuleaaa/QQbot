@@ -27,11 +27,12 @@ const MENU_ITEMS: { key: MenuKey; label: string }[] = [
   { key: 'statistics', label: '统计中心' },
   { key: 'openapi', label: '开放 API' },
   { key: 'plugins', label: '插件中心' },
+  { key: 'yunzai', label: '云崽兼容' },
 ];
 
 const MENU_ICON_MAP: Record<string, string> = {
   home: '🏠', accounts: '👥', chat: '💬', platform: '🔌',
-  config: '⚙️', logs: '📋', statistics: '📊', openapi: '🔗', plugins: '🧩',
+  config: '⚙️', logs: '📋', statistics: '📊', openapi: '🔗', plugins: '🧩', yunzai: '☁️',
 };
 
 const MOBILE_NAV_ITEMS = [

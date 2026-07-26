@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
+import { api } from '../../services/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { MarketStats, InstallLog } from '../../types';
@@ -32,34 +34,15 @@ export function MarketStatsPanel() {
       setLoading(true);
       setError(null);
 
-      const [statsRes, logsRes] = await Promise.all([
-        fetch('/api/plugins/market/stats', {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
-          },
-        }),
-        fetch('/api/plugins/market/logs', {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
-          },
-        }),
+      // 统一走 api()，拿到 token 注入 / 超时 / 401 处理
+      const [statsData, logsData] = await Promise.all([
+        api<{ success?: boolean; data?: MarketStats }>('/api/plugins/market/stats'),
+        api<{ success?: boolean; data?: { items?: InstallLog[] } }>('/api/plugins/market/logs'),
       ]);
 
-      if (statsRes.ok) {
-        const statsData = await statsRes.json();
-        if (statsData.success) {
-          setStats(statsData.data);
-        }
-      }
-
-      if (logsRes.ok) {
-        const logsData = await logsRes.json();
-        if (logsData.success) {
-          setLogs(logsData.data.items || []);
-        }
-      }
+      if (statsData.data) setStats(statsData.data);
+      setLogs(logsData.data?.items || []);
     } catch (err) {
-      console.error('获取统计数据失败:', err);
       setError(err instanceof Error ? err.message : '获取统计数据失败');
     } finally {
       setLoading(false);
@@ -72,17 +55,11 @@ export function MarketStatsPanel() {
 
   const clearLogs = async () => {
     try {
-      const res = await fetch('/api/plugins/market/logs', {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
-        },
-      });
-      if (res.ok) {
-        setLogs([]);
-      }
+      await api('/api/plugins/market/logs', { method: 'DELETE' });
+      setLogs([]);
+      toast.success('安装日志已清空');
     } catch (err) {
-      console.error('清空日志失败:', err);
+      toast.error(`清空日志失败：${err instanceof Error ? err.message : String(err)}`);
     }
   };
 

@@ -1,3 +1,7 @@
+export type { MessageSegment, MessageSegmentType, KeyboardRow, KeyboardButton, ForwardNode, ArkKV } from './types/segment';
+export { resolveMediaSrc, formatFileSize, formatDuration } from './types/segment';
+import type { MessageSegment } from './types/segment';
+
 export type AccountStatus = 'DISABLED' | 'CONNECTING' | 'ONLINE' | 'OFFLINE';
 export type PlatformType = 'qq_official' | 'onebot_v11';
 export type MenuKey =
@@ -9,7 +13,8 @@ export type MenuKey =
   | 'logs'
   | 'statistics'
   | 'openapi'
-  | 'plugins';
+  | 'plugins'
+  | 'yunzai';
 export type LogLevel = 'INFO' | 'WARN' | 'ERROR';
 
 export type BotAccount = {
@@ -24,13 +29,17 @@ export type BotAccount = {
   updatedAt: string;
 };
 
+/** 与后端 PeerType 对齐；channel 是频道子频道 */
+export type PeerType = 'user' | 'group' | 'channel';
+
 export type Conversation = {
   id: string;
   accountId: string;
   peerId: string;
-  peerType: 'user' | 'group';
+  peerType: PeerType;
   peerName: string;
   lastMessage: string;
+  lastInboundMsgId?: string | null;
   updatedAt: string;
   // 扩展字段
   unreadCount?: number;
@@ -47,10 +56,18 @@ export type ChatMessage = {
   accountId: string;
   conversationId: string;
   direction: 'in' | 'out';
+  /** 纯文本表示，由后端从 segments 生成，用于预览与降级渲染 */
   text: string;
+  /** 结构化消息内容，富媒体渲染的依据 */
+  segments?: MessageSegment[];
   createdAt: string;
   // 扩展字段
   status?: MessageStatus;
+  /** 平台返回的真实消息 ID，撤回要用 */
+  platformMessageId?: string | null;
+  /** 群聊中的实际发送者 */
+  senderId?: string;
+  senderName?: string;
   replyTo?: string;
   mentionedUsers?: string[];
 };

@@ -32,6 +32,7 @@ import { registerLogRoutes } from '../modules/logs/routes.js';
 import { registerOpenApiRoutes } from '../modules/openapi/routes.js';
 import { registerPlatformRoutes } from '../modules/platform/routes.js';
 import { registerPluginRoutes } from '../modules/plugins/routes.js';
+import { registerYunzaiRoutes } from '../modules/yunzai/routes.js';
 import { registerOneBotRoutes } from '../modules/onebot/routes.js';
 import { registerQuickReplyRoutes } from '../modules/quickreply/routes.js';
 import { registerStatisticsRoutes } from '../modules/statistics/routes.js';
@@ -141,7 +142,10 @@ app.get('/ready', async (_req, res) => {
 // 无认证路由
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.get('/api-docs.json', (_req, res) => res.json(swaggerSpec));
-app.use('/api/auth', registerAuthRoutes);
+// registerAuthRoutes 内部已经做了 app.use('/api/auth', router)。
+// 此前这里把注册函数本身当成中间件传给 app.use，于是每次请求 /api/auth/*
+// 都会以 (req, res, next) 调用它，抛 "app.use is not a function" → 登录恒 500。
+registerAuthRoutes(app);
 
 // External API 路由（使用独立的 OpenAPI Token 认证，必须在 JWT 认证中间件之前注册）
 registerExternalApiRoutes(app);
@@ -160,6 +164,7 @@ registerPlatformRoutes(app);
 registerChatRoutes(app);
 registerConfigRoutes(app);
 registerPluginRoutes(app);
+registerYunzaiRoutes(app);
 registerLogRoutes(app);
 registerStatisticsRoutes(app);
 registerOpenApiRoutes(app);

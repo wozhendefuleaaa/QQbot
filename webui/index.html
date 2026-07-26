@@ -2,7 +2,9 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover 是 env(safe-area-inset-*) 生效的前提；
+         缺了它 iOS 刘海屏上所有安全区内边距都恒为 0 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Wawa-QQbot 控制台</title>
     <style>
       html, body, #root {

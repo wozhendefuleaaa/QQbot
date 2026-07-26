@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { api } from '../../services/api';
 import { MarketPlugin, InstallProgress, PluginUpdate } from '../../types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -79,21 +80,11 @@ export function PluginMarketTab({ installedPluginIds, onInstallComplete }: Props
         ? '/api/plugins/market/list?refresh=true'
         : '/api/plugins/market/list';
       
-      const response = await fetch(url, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('获取插件市场数据失败');
-      }
-
-      const data = await response.json();
-      // 后端返回 { success: true, data: { plugins: [...] } }
+      // 统一走 api()：自带 token 注入、15s 超时、401 登出与中文错误归一化。
+      // 此前这里是裸 fetch + 手拼 Authorization，401 时用户只会看到一个转不完的圈。
+      const data = await api<{ data?: { plugins?: MarketPlugin[] }; plugins?: MarketPlugin[] }>(url);
       setPlugins(data.data?.plugins || data.plugins || []);
     } catch (err) {
-      console.error('获取市场插件失败:', err);
       setError(err instanceof Error ? err.message : '获取插件市场数据失败');
     } finally {
       setLoading(false);
@@ -116,15 +107,11 @@ export function PluginMarketTab({ installedPluginIds, onInstallComplete }: Props
 
     const pollProgress = async () => {
       try {
-        const response = await fetch(`/api/plugins/market/install/progress/${installingPlugin.id}`, {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
-          },
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          // 只有当 data.data 存在时才更新进度（后端返回 {success: true, data: null} 表示还没有进度）
+        const data = await api<{ data?: InstallProgress | null }>(
+          `/api/plugins/market/install/progress/${installingPlugin.id}`
+        );
+        {
+          // data.data 为 null 表示安装还没开始产生进度
           const progress = data.data;
           if (progress) {
             setInstallProgress(progress);
@@ -142,8 +129,8 @@ export function PluginMarketTab({ installedPluginIds, onInstallComplete }: Props
             }
           }
         }
-      } catch (err) {
-        console.error('获取安装进度失败:', err);
+      } catch {
+        // 轮询失败不打断安装流程，下一次 tick 再试
       }
     };
 
@@ -164,24 +151,14 @@ export function PluginMarketTab({ installedPluginIds, onInstallComplete }: Props
     setShowInstallDialog(true);
 
     try {
-      const response = await fetch('/api/plugins/market/install', {
+      await api('/api/plugins/market/install', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
-        },
         body: JSON.stringify({
           pluginId: plugin.id,
           downloadUrl: plugin.downloadUrl
         }),
       });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || '安装失败');
-      }
     } catch (err) {
-      console.error('安装插件失败:', err);
       setInstallProgress({
         pluginId: plugin.id,
         status: 'failed',
@@ -211,18 +188,10 @@ export function PluginMarketTab({ installedPluginIds, onInstallComplete }: Props
   const checkForUpdates = useCallback(async () => {
     setCheckingUpdates(true);
     try {
-      const response = await fetch('/api/plugins/market/check-updates', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
-        },
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        setAvailableUpdates(data.data || []);
-      }
-    } catch (err) {
-      console.error('检测更新失败:', err);
+      const data = await api<{ data?: PluginUpdate[] }>('/api/plugins/market/check-updates');
+      setAvailableUpdates(data.data || []);
+    } catch {
+      // 检查更新失败不影响主流程，静默处理
     } finally {
       setCheckingUpdates(false);
     }

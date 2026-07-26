@@ -1,7 +1,8 @@
 import { FormEvent, useRef, useState, useEffect, useCallback } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { fmtTime } from '../../services/api';
-import { ChatMessage, Conversation, MessageStatus, QuickReply } from '../../types';
+import { MessageSegments } from './segments/MessageSegments';
+import { ChatMessage, Conversation, MessageStatus, PeerType, QuickReply } from '../../types';
 import { GroupManagePanel } from './GroupManagePanel';
 import { cn } from '../../lib/utils';
 import { Button } from '../../components/ui/button';
@@ -12,8 +13,8 @@ import { Card } from '../../components/ui/card';
 type Props = {
   conversation: Conversation | undefined;
   messages: ChatMessage[];
-  sendForm: { targetType: 'user' | 'group'; targetId: string; text: string };
-  onSendFormChange: (next: { targetType: 'user' | 'group'; targetId: string; text: string }) => void;
+  sendForm: { targetType: PeerType; targetId: string; text: string };
+  onSendFormChange: (next: { targetType: PeerType; targetId: string; text: string }) => void;
   onSendMessage: (e: FormEvent) => void;
   onReplyTo?: (messageId: string) => void;
   onRetry?: (messageId: string) => void;
@@ -53,6 +54,38 @@ function MessageStatusIndicator({ status }: { status?: MessageStatus }) {
     );
   }
   return null;
+}
+
+/**
+ * 引用消息预览。
+ *
+ * 旧实现无条件在末尾拼 '...'，且只在当前已加载的窗口里查找，
+ * 找不到就显示字面量 "原消息..."。
+ */
+function ReplyPreview({
+  replyTo,
+  messages,
+  outbound,
+}: {
+  replyTo: string;
+  messages: ChatMessage[];
+  outbound: boolean;
+}) {
+  const quoted = messages.find((m) => m.platformMessageId === replyTo || m.id === replyTo);
+  const text = quoted?.text ?? '';
+  const preview = text.length > 50 ? `${text.slice(0, 50)}…` : text;
+
+  return (
+    <div
+      className={cn(
+        'mb-1.5 flex items-center gap-1 rounded-sm border-l-2 pl-2 text-xs opacity-80',
+        outbound ? 'border-primary-foreground/50' : 'border-primary/50'
+      )}
+    >
+      <span aria-hidden="true">↩</span>
+      <span className="max-w-[200px] truncate">{preview || '引用的消息不在当前视图'}</span>
+    </div>
+  );
 }
 
 export function MessagePanel({
@@ -99,9 +132,17 @@ export function MessagePanel({
     }
   }, [messages.length, virtualizer]);
 
+  // 只在消息条数变化（收到/发出新消息）时滚到底。
+  // 旧实现依赖 scrollToBottom 本身，而它依赖每次渲染都新建的 virtualizer 对象，
+  // 于是每次渲染都强制滚底，"加载更多历史消息"点了就被拽回去。
+  const lastCountRef = useRef(messages.length);
   useEffect(() => {
-    scrollToBottom();
-  }, [scrollToBottom]);
+    const grewAtBottom = messages.length > lastCountRef.current;
+    const isFirstRender = lastCountRef.current === 0 && messages.length > 0;
+    lastCountRef.current = messages.length;
+    if (grewAtBottom || isFirstRender) scrollToBottom();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只跟随条数变化，不跟随 virtualizer 实例
+  }, [messages.length]);
 
   // 常用表情列表
   const commonEmojis = [
@@ -326,6 +367,22 @@ export function MessagePanel({
             </p>
           </div>
         ) : (
+          <>
+            {/* 放在虚拟容器外面。旧实现把它作为静态子元素塞进
+                position:relative 的虚拟容器里，会直接盖住第 0 条消息 */}
+            {hasMoreMessages && (
+              <div className="mb-3 flex justify-center lg:mb-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={onLoadMore}
+                  disabled={loadingMore}
+                  className="h-7 bg-card/80 text-[10px] backdrop-blur-sm lg:h-8 lg:text-xs"
+                >
+                  {loadingMore ? '加载中…' : '↑ 加载更多历史消息'}
+                </Button>
+              </div>
+            )}
           <div
             style={{
               height: `${virtualizer.getTotalSize()}px`,
@@ -333,19 +390,6 @@ export function MessagePanel({
               position: 'relative',
             }}
           >
-            {hasMoreMessages && (
-              <div className="flex justify-center mb-3 lg:mb-4">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={onLoadMore}
-                  disabled={loadingMore}
-                  className="bg-card/80 backdrop-blur-sm h-7 lg:h-8 text-[10px] lg:text-xs"
-                >
-                  {loadingMore ? '⏳ 加载中...' : '↑ 加载更多历史消息'}
-                </Button>
-              </div>
-            )}
             {virtualizer.getVirtualItems().map((virtualItem) => {
               const msg = messages[virtualItem.index];
               return (
@@ -368,53 +412,60 @@ export function MessagePanel({
                 >
                   <div
                     className={cn(
-                      "relative p-2 lg:p-3 rounded-2xl cursor-context-menu shadow-sm transition-all duration-200 inline-block",
+                      "relative p-2 lg:p-3 rounded-2xl cursor-context-menu shadow-sm transition-shadow inline-block max-w-full",
                       msg.direction === 'out'
-                        ? "bg-primary text-primary-foreground rounded-br-sm float-right"
-                        : "bg-muted rounded-bl-sm float-left",
+                        ? "bg-primary text-primary-foreground rounded-br-sm"
+                        : "bg-muted rounded-bl-sm",
                       "hover:shadow-md hover:scale-[1.01]"
                     )}
                     onContextMenu={(e) => handleContextMenu(e, msg.id)}
                   >
-                    {msg.replyTo && (
-                      <div className={cn(
-                        "flex items-center gap-1 mb-1.5 text-xs opacity-80 border-l-2 pl-2 rounded-sm",
-                        msg.direction === 'out' ? "border-primary-foreground/50" : "border-primary/50"
-                      )}>
-                        <span>↩</span>
-                        <span className="truncate max-w-[200px]">
-                          {messages.find((m) => m.id === msg.replyTo)?.text.slice(0, 50) || '原消息'}...
-                        </span>
+                    {/* 群聊里显示实际发送者，此前群消息的发送者身份完全丢失 */}
+                    {msg.direction === 'in' && msg.senderName && conversation?.peerType !== 'user' && (
+                      <div className="mb-1 text-xs font-medium text-muted-foreground">
+                        {msg.senderName}
                       </div>
                     )}
-                    <p className="text-sm whitespace-pre-wrap break-words leading-relaxed">{msg.text}</p>
+                    {msg.replyTo && (
+                      <ReplyPreview
+                        replyTo={msg.replyTo}
+                        messages={messages}
+                        outbound={msg.direction === 'out'}
+                      />
+                    )}
+                    <div className="text-sm leading-relaxed">
+                      <MessageSegments
+                        segments={msg.segments}
+                        outbound={msg.direction === 'out'}
+                        fallbackText={msg.text}
+                      />
+                    </div>
                     <div className={cn(
                       "flex items-center justify-end gap-2 mt-1.5",
-                      msg.direction === 'out' ? "text-primary-foreground/70" : "text-black"
+                      msg.direction === 'out' ? "text-primary-foreground/70" : "text-muted-foreground"
                     )}>
                       <span className="text-xs">{fmtTime(msg.createdAt)}</span>
                       {msg.direction === 'out' && <MessageStatusIndicator status={msg.status} />}
                     </div>
-                    {msg.mentionedUsers && msg.mentionedUsers.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-1.5">
-                        {msg.mentionedUsers.map((user) => (
-                          <Badge key={user} variant={msg.direction === 'out' ? 'secondary' : 'outline'} className="text-xs">
-                            @{user}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
                   </div>
                   <div className={cn(
-                    "text-xs text-black mt-1 opacity-0 group-hover:opacity-100 transition-opacity clear-both",
+                    "mt-1 clear-both text-xs text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100",
                     msg.direction === 'out' ? "text-right" : "text-left"
                   )}>
-                    右键查看更多操作
+                    <button
+                      type="button"
+                      onClick={(e) => handleContextMenu(e, msg.id)}
+                      className="rounded px-1 underline-offset-2 hover:underline focus:opacity-100 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      aria-label="打开消息操作菜单"
+                    >
+                      更多操作
+                    </button>
                   </div>
                 </div>
               );
             })}
           </div>
+          </>
         )}
         {showContextMenu && (
           <Card
