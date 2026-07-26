@@ -87,9 +87,7 @@ export function MarketPluginDetailDialog({
                   </Badge>
                 )}
               </DialogTitle>
-              <DialogDescription className="mt-2 text-base">
-                {plugin.description}
-              </DialogDescription>
+              <DialogDescription className="mt-2 text-base">{plugin.description}</DialogDescription>
             </div>
           </div>
         </DialogHeader>
@@ -128,9 +126,7 @@ export function MarketPluginDetailDialog({
                 <GitBranch className="w-3 h-3 mr-1" />
                 云崽兼容
               </Badge>
-              <span className="text-sm text-muted-foreground">
-                可直接使用云崽插件生态
-              </span>
+              <span className="text-sm text-muted-foreground">可直接使用云崽插件生态</span>
             </div>
           )}
 
@@ -199,19 +195,13 @@ export function MarketPluginDetailDialog({
               </Button>
             )}
             {plugin.homepage && (
-              <Button
-                variant="outline"
-                onClick={() => window.open(plugin.homepage, '_blank')}
-              >
+              <Button variant="outline" onClick={() => window.open(plugin.homepage, '_blank')}>
                 <ExternalLink className="w-4 h-4 mr-2" />
                 主页
               </Button>
             )}
             {plugin.repository && (
-              <Button
-                variant="outline"
-                onClick={() => window.open(plugin.repository, '_blank')}
-              >
+              <Button variant="outline" onClick={() => window.open(plugin.repository, '_blank')}>
                 <GitBranch className="w-4 h-4 mr-2" />
                 仓库
               </Button>

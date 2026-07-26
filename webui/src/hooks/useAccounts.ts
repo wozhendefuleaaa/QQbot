@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { BotAccount, OneBotCreateTokenResponse } from '../types';
-import { api } from '../services/api';
+import { api, hasAuthToken } from '../services/api';
 
 export function useAccounts() {
   const queryClient = useQueryClient();
@@ -8,6 +8,7 @@ export function useAccounts() {
   const { data: accountsData } = useQuery({
     queryKey: ['accounts'],
     queryFn: () => api<{ items: BotAccount[] }>('/api/accounts'),
+    enabled: hasAuthToken(),
     refetchInterval: false,
   });
 
@@ -31,7 +32,10 @@ export function useAccounts() {
 
   const createOneBotTokenMutation = useMutation({
     mutationFn: (data: { accountId: string; name: string }) =>
-      api<OneBotCreateTokenResponse>('/api/onebot/tokens', { method: 'POST', body: JSON.stringify(data) }),
+      api<OneBotCreateTokenResponse>('/api/onebot/tokens', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['oneBotStatus'] });
       queryClient.invalidateQueries({ queryKey: ['oneBotConnections'] });

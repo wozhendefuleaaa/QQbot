@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { PluginInfo, PluginConfig } from '../types';
-import { api } from '../services/api';
+import { api, hasAuthToken } from '../services/api';
 
 export function usePlugins() {
   const queryClient = useQueryClient();
@@ -8,6 +8,7 @@ export function usePlugins() {
   const { data: pluginsData } = useQuery({
     queryKey: ['plugins'],
     queryFn: () => api<{ items: PluginInfo[] }>('/api/plugins'),
+    enabled: hasAuthToken(),
     refetchInterval: false,
   });
 
@@ -16,6 +17,7 @@ export function usePlugins() {
   const { data: pluginConfig } = useQuery({
     queryKey: ['pluginConfig'],
     queryFn: () => api<PluginConfig>('/api/plugins/config'),
+    enabled: hasAuthToken(),
   });
 
   const togglePluginMutation = useMutation({
@@ -41,7 +43,10 @@ export function usePlugins() {
 
   const savePluginSourceMutation = useMutation({
     mutationFn: (data: { pluginId: string; content: string }) =>
-      api(`/api/plugins/${data.pluginId}/source`, { method: 'PUT', body: JSON.stringify({ content: data.content }) }),
+      api(`/api/plugins/${data.pluginId}/source`, {
+        method: 'PUT',
+        body: JSON.stringify({ content: data.content }),
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plugins'] }),
   });
 

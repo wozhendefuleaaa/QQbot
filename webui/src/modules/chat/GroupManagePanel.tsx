@@ -23,7 +23,7 @@ export function GroupManagePanel({
   accountId,
   platformConnected,
   connectedAccountId,
-  onClose
+  onClose,
 }: Props) {
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [loading, setLoading] = useState(false);
@@ -44,7 +44,7 @@ export function GroupManagePanel({
     setError(null);
     try {
       const result = await api<{ success: boolean; members?: GroupMember[]; error?: string }>(
-        `/api/groups/${groupId}/members?accountId=${accountId}`
+        `/api/groups/${groupId}/members?accountId=${accountId}`,
       );
       if (result.success && result.members) {
         setMembers(result.members);
@@ -84,8 +84,8 @@ export function GroupManagePanel({
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ accountId, duration })
-        }
+          body: JSON.stringify({ accountId, duration }),
+        },
       );
       if (result.success) {
         alert('禁言成功');
@@ -108,8 +108,8 @@ export function GroupManagePanel({
         {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ accountId })
-        }
+          body: JSON.stringify({ accountId }),
+        },
       );
       if (result.success) {
         alert('解除禁言成功');
@@ -136,8 +136,8 @@ export function GroupManagePanel({
         {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ accountId })
-        }
+          body: JSON.stringify({ accountId }),
+        },
       );
       if (result.success) {
         alert('踢出成功');
@@ -226,12 +226,16 @@ export function GroupManagePanel({
                   <div className="flex items-center gap-2">
                     <select
                       value={muteDuration[member.id] || '60'}
-                      onChange={(e) => setMuteDuration({ ...muteDuration, [member.id]: e.target.value })}
+                      onChange={(e) =>
+                        setMuteDuration({ ...muteDuration, [member.id]: e.target.value })
+                      }
                       disabled={actionLoading === member.id}
                       className="h-9 px-2 rounded-md border border-input bg-background text-sm"
                     >
                       {durationOptions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
                       ))}
                     </select>
                     <Button

@@ -42,7 +42,10 @@ export function verifyOneBotBearerToken(authHeader: string | undefined): OneBotA
   return { ok: true, token, accountId: token.accountId };
 }
 
-export function createOneBotToken(accountId: string, name: string): { record: OneBotTokenRecord; token: string } {
+export function createOneBotToken(
+  accountId: string,
+  name: string,
+): { record: OneBotTokenRecord; token: string } {
   const rawToken = generateOneBotTokenValue();
   const timestamp = nowIso();
   const record: OneBotTokenRecord = {

@@ -4,7 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
 
 // API 文档数据
 const API_DOCS = [
@@ -13,21 +20,21 @@ const API_DOCS = [
     path: '/api/external/status',
     description: '获取机器人连接状态',
     params: [],
-    response: `{ "connected": boolean, "accountId": string | null, "accountName": string | null }`
+    response: `{ "connected": boolean, "accountId": string | null, "accountName": string | null }`,
   },
   {
     method: 'POST',
     path: '/api/external/connect',
     description: '连接机器人账号',
     params: [{ name: 'accountId', type: 'string', required: true, desc: '账号ID' }],
-    response: `{ "ok": boolean, "message": string }`
+    response: `{ "ok": boolean, "message": string }`,
   },
   {
     method: 'POST',
     path: '/api/external/disconnect',
     description: '断开机器人连接',
     params: [],
-    response: `{ "ok": boolean, "message": string }`
+    response: `{ "ok": boolean, "message": string }`,
   },
   {
     method: 'POST',
@@ -37,9 +44,9 @@ const API_DOCS = [
       { name: 'targetId', type: 'string', required: true, desc: '目标ID（群号或用户ID）' },
       { name: 'targetType', type: 'string', required: true, desc: '目标类型：user 或 group' },
       { name: 'message', type: 'string', required: true, desc: '消息内容' },
-      { name: 'msgId', type: 'string', required: false, desc: '消息ID（可选）' }
+      { name: 'msgId', type: 'string', required: false, desc: '消息ID（可选）' },
     ],
-    response: `{ "ok": boolean, "timestamp": string }`
+    response: `{ "ok": boolean, "timestamp": string }`,
   },
   {
     method: 'GET',
@@ -47,9 +54,9 @@ const API_DOCS = [
     description: '获取会话列表',
     params: [
       { name: 'limit', type: 'number', required: false, desc: '返回数量限制' },
-      { name: 'offset', type: 'number', required: false, desc: '偏移量' }
+      { name: 'offset', type: 'number', required: false, desc: '偏移量' },
     ],
-    response: `{ "total": number, "items": Conversation[] }`
+    response: `{ "total": number, "items": Conversation[] }`,
   },
   {
     method: 'GET',
@@ -57,31 +64,31 @@ const API_DOCS = [
     description: '获取会话消息',
     params: [
       { name: 'limit', type: 'number', required: false, desc: '返回数量限制' },
-      { name: 'before', type: 'string', required: false, desc: '时间戳，获取此时间之前的消息' }
+      { name: 'before', type: 'string', required: false, desc: '时间戳，获取此时间之前的消息' },
     ],
-    response: `{ "conversationId": string, "total": number, "items": Message[] }`
+    response: `{ "conversationId": string, "total": number, "items": Message[] }`,
   },
   {
     method: 'GET',
     path: '/api/external/accounts',
     description: '获取账号列表',
     params: [],
-    response: `{ "items": Account[] }`
+    response: `{ "items": Account[] }`,
   },
   {
     method: 'GET',
     path: '/api/external/logs',
     description: '获取平台日志',
     params: [{ name: 'limit', type: 'number', required: false, desc: '返回数量限制' }],
-    response: `{ "items": Log[] }`
+    response: `{ "items": Log[] }`,
   },
   {
     method: 'GET',
     path: '/api/external/statistics',
     description: '获取统计信息',
     params: [],
-    response: `{ "messages": object, "conversations": object }`
-  }
+    response: `{ "messages": object, "conversations": object }`,
+  },
 ];
 
 // 代码示例
@@ -101,7 +108,7 @@ curl -X POST "http://localhost:3000/api/external/send" \\
   -H "Authorization: Bearer ${token || 'YOUR_TOKEN'}" \\
   -H "Content-Type: application/json" \\
   -d '{"targetId": "用户ID", "targetType": "user", "message": "Hello!"}'`,
-  
+
   javascript: (token: string) => `// 使用 fetch API
 const token = '${token || 'YOUR_TOKEN'}';
 const baseUrl = 'http://localhost:3000';
@@ -156,7 +163,7 @@ def send_message(target_id, target_type, message):
 
 # 使用示例
 print(get_status())
-print(send_message('群号', 'group', 'Hello!'))`
+print(send_message('群号', 'group', 'Hello!'))`,
 };
 
 type Props = {
@@ -180,7 +187,7 @@ export function OpenApiPanel({
   onCreateToken,
   onToggleToken,
   onDeleteToken,
-  onRefresh
+  onRefresh,
 }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>('tokens');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -226,11 +233,16 @@ export function OpenApiPanel({
 
   const getMethodColor = (method: string) => {
     switch (method) {
-      case 'GET': return 'bg-green-500';
-      case 'POST': return 'bg-blue-500';
-      case 'PUT': return 'bg-yellow-500';
-      case 'DELETE': return 'bg-red-500';
-      default: return 'bg-gray-500';
+      case 'GET':
+        return 'bg-green-500';
+      case 'POST':
+        return 'bg-blue-500';
+      case 'PUT':
+        return 'bg-yellow-500';
+      case 'DELETE':
+        return 'bg-red-500';
+      default:
+        return 'bg-gray-500';
     }
   };
 
@@ -276,9 +288,7 @@ export function OpenApiPanel({
           <Card>
             <CardHeader>
               <CardTitle>开放 API</CardTitle>
-              <CardDescription>
-                管理 OpenAPI Token，用于第三方系统集成
-              </CardDescription>
+              <CardDescription>管理 OpenAPI Token，用于第三方系统集成</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center gap-2">
@@ -314,11 +324,15 @@ export function OpenApiPanel({
           <Card>
             <CardHeader>
               <CardTitle>Token 列表</CardTitle>
-              <CardDescription>管理已创建的 API Token（创建后请立即复制，完整 Token 仅显示一次）</CardDescription>
+              <CardDescription>
+                管理已创建的 API Token（创建后请立即复制，完整 Token 仅显示一次）
+              </CardDescription>
             </CardHeader>
             <CardContent>
               {tokens.length === 0 ? (
-                <p className="text-muted-foreground text-center py-8">暂无 Token，请创建一个新 Token</p>
+                <p className="text-muted-foreground text-center py-8">
+                  暂无 Token，请创建一个新 Token
+                </p>
               ) : (
                 <div className="space-y-3">
                   {tokens.map((t) => (
@@ -389,13 +403,15 @@ export function OpenApiPanel({
             {API_DOCS.map((api, index) => (
               <div key={index} className="border rounded-lg p-4">
                 <div className="flex items-center gap-3 mb-2">
-                  <span className={`${getMethodColor(api.method)} text-white text-xs font-bold px-2 py-1 rounded`}>
+                  <span
+                    className={`${getMethodColor(api.method)} text-white text-xs font-bold px-2 py-1 rounded`}
+                  >
                     {api.method}
                   </span>
                   <code className="text-sm font-mono">{api.path}</code>
                 </div>
                 <p className="text-sm text-muted-foreground mb-3">{api.description}</p>
-                
+
                 {api.params.length > 0 && (
                   <div className="mb-3">
                     <p className="text-sm font-medium mb-2">参数：</p>
@@ -439,9 +455,7 @@ export function OpenApiPanel({
         <Card>
           <CardHeader>
             <CardTitle>使用示例</CardTitle>
-            <CardDescription>
-              选择语言查看调用示例代码
-            </CardDescription>
+            <CardDescription>选择语言查看调用示例代码</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex gap-2">
@@ -470,7 +484,7 @@ export function OpenApiPanel({
 
             <div className="relative">
               <pre className="bg-muted rounded p-4 text-sm overflow-x-auto whitespace-pre-wrap">
-                {CODE_EXAMPLES[exampleLang](tokens.find(t => t.enabled)?.tokenMasked || '')}
+                {CODE_EXAMPLES[exampleLang](tokens.find((t) => t.enabled)?.tokenMasked || '')}
               </pre>
               <Button
                 variant="outline"

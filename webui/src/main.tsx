@@ -17,5 +17,5 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         </AuthProvider>
       </ThemeProvider>
     </QueryProvider>
-  </React.StrictMode>
+  </React.StrictMode>,
 );

@@ -1,4 +1,4 @@
-import { BotAccount, Message } from '../../types.js';
+import { BotAccount, Message, NoticeEvent } from '../../types.js';
 import WebSocket from 'ws';
 import {
   accounts,
@@ -10,13 +10,23 @@ import {
   qqAuthPrefix,
   qqGatewayApiBase,
   qqGatewayUrlFromEnv,
-  setPlatformError
+  setPlatformError,
 } from '../../core/store.js';
 import { broadcastNewMessage, broadcastPlatformStatus } from '../sse/routes.js';
-import { OP_RECONNECT, OP_INVALID_SESSION, OP_HELLO, OP_HEARTBEAT_ACK, DEFAULT_INTENTS, GatewayPayload, GatewayHelloData, calculateReconnectDelay } from './gateway-utils.js';
-import { parseInboundEvent, safePayloadSnippet, firstNonEmptyString } from './gateway-utils.js';
+import {
+  OP_RECONNECT,
+  OP_INVALID_SESSION,
+  OP_HELLO,
+  OP_HEARTBEAT_ACK,
+  DEFAULT_INTENTS,
+  GatewayPayload,
+  GatewayHelloData,
+  calculateReconnectDelay,
+} from './gateway-utils.js';
+import { safePayloadSnippet, firstNonEmptyString } from './gateway-utils.js';
 import { trySendToQQ, recordMsgIdTimestamp } from './gateway-message.js';
 import { parseGatewayEvent, extractSessionId } from '../../core/qqbot/index.js';
+import { ackInteraction } from '../../core/qqbot/interaction.js';
 
 /** Gateway session_id (用于 RESUME) */
 let gatewaySessionId: string | null = null;
@@ -33,7 +43,7 @@ export {
   sendEmbedMessage,
   sendKeyboardMessage,
   sendMixedMessage,
-  QQ_MSG_TYPE
+  QQ_MSG_TYPE,
 } from './gateway-message.js';
 
 // 导出消息类型
@@ -42,7 +52,7 @@ export type {
   QQArkPayload,
   QQEmbedPayload,
   QQKeyboardPayload,
-  QQMessagePayload
+  QQMessagePayload,
 } from './gateway-message.js';
 
 // Gateway 运行时状态
@@ -65,7 +75,11 @@ async function fetchGatewayUrl(appId: string, token: string): Promise<string> {
     return qqGatewayUrlFromEnv;
   }
 
-  const baseCandidates = [qqGatewayApiBase, 'https://api.sgroup.qq.com', 'https://sandbox.api.sgroup.qq.com']
+  const baseCandidates = [
+    qqGatewayApiBase,
+    'https://api.sgroup.qq.com',
+    'https://sandbox.api.sgroup.qq.com',
+  ]
     .map((x) => x.trim())
     .filter(Boolean)
     .filter((value, index, arr) => arr.indexOf(value) === index);
@@ -81,8 +95,8 @@ async function fetchGatewayUrl(appId: string, token: string): Promise<string> {
         const res = await fetch(url, {
           headers: {
             Authorization: `${qqAuthPrefix} ${token}`,
-            'X-Union-Appid': appId
-          }
+            'X-Union-Appid': appId,
+          },
         });
 
         if (!res.ok) {
@@ -231,10 +245,44 @@ async function handleGatewayMessage(raw: WebSocket.RawData): Promise<void> {
         return;
       }
 
-      // 先尝试使用新版 SDK 的事件解析器（支持全部事件类型）
-      const sdkParsed = parseGatewayEvent(payload as import('../../core/qqbot/types.js').GatewayPayload);
-      // 回退到旧版解析器
-      const parsed = sdkParsed || parseInboundEvent(payload);
+      const parsed = parseGatewayEvent(
+        payload as import('../../core/qqbot/types.js').GatewayPayload,
+      );
+
+      // 互动事件必须在 3 秒内回执，否则客户端一直转圈
+      if (parsed?.interactionId) {
+        const account = accounts.find((a) => a.id === platformStatus.connectedAccountId);
+        if (account) {
+          void ackInteraction(
+            { appId: account.appId, appSecret: account.appSecret },
+            parsed.interactionId,
+          ).catch((error: unknown) => {
+            addPlatformLog(
+              'WARN',
+              `互动回执失败: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          });
+        }
+      }
+
+      // 通知类事件走 notice 通道，不写进会话列表
+      if (parsed?.notice) {
+        const { dispatchNotice } = await import('../../core/plugin-manager.js');
+        addPlatformLog('INFO', `收到通知事件 ${payload.t}: ${parsed.content}`);
+        await dispatchNotice({
+          id: payload.id || `notice_${Date.now()}`,
+          accountId: platformStatus.connectedAccountId || '',
+          noticeType: parsed.notice.noticeType as NoticeEvent['noticeType'],
+          subType: parsed.notice.subType,
+          groupId: parsed.notice.groupId,
+          userId: parsed.notice.userId,
+          operatorId: parsed.notice.operatorId,
+          messageId: parsed.notice.messageId,
+          createdAt: new Date().toISOString(),
+          raw: parsed.rawPayload,
+        });
+        return;
+      }
 
       if (parsed?.shouldRecord) {
         // 记录 msg_id 时间戳，用于后续回复时判断是否过期
@@ -242,58 +290,77 @@ async function handleGatewayMessage(raw: WebSocket.RawData): Promise<void> {
           recordMsgIdTimestamp(parsed.inboundMsgId);
         }
 
-        const peerType = (parsed.peerType === 'channel' ? 'group' : parsed.peerType) as 'user' | 'group';
-        const saved = ensureConversationForInbound(parsed.peerId, parsed.content, peerType, {
+        const saved = ensureConversationForInbound(parsed.peerId, parsed.content, parsed.peerType, {
           peerName: parsed.peerName,
-          inboundMsgId: parsed.inboundMsgId
+          inboundMsgId: parsed.inboundMsgId,
+          segments: parsed.segments,
+          senderId: parsed.senderId,
+          senderName: parsed.senderName,
+          platformMessageId: parsed.inboundMsgId ?? null,
+          replyTo: parsed.segments.find((s) => s.type === 'reply')?.id,
+          mentionedUsers: parsed.segments
+            .filter((s): s is Extract<typeof s, { type: 'at' }> => s.type === 'at')
+            .map((s) => s.qq),
         });
 
         addPlatformLog(
           'INFO',
-          `收到事件 ${payload.t}${parsed.inboundMsgId ? ` msg_id=${parsed.inboundMsgId}` : ''} peer=${parsed.peerId}${parsed.peerOpenId ? ` openid=${parsed.peerOpenId}` : ''} content=${parsed.content.slice(0, 80)}${saved ? ` conv=${saved.conversationId}` : ''}`
+          `收到事件 ${payload.t}${parsed.inboundMsgId ? ` msg_id=${parsed.inboundMsgId}` : ''} peer=${parsed.peerId}${parsed.peerOpenId ? ` openid=${parsed.peerOpenId}` : ''} content=${parsed.content.slice(0, 80)}${saved ? ` conv=${saved.conversationId}` : ''}`,
         );
 
         // 分发消息给插件系统处理
         if (saved) {
           const { dispatchMessage } = await import('../../core/plugin-manager.js');
-          // 直接构造消息对象，避免依赖 messages 数组
           const inboundMsg: Message = {
             id: saved.messageId,
             accountId: saved.accountId,
             conversationId: saved.conversationId,
             direction: 'in',
             text: parsed.content,
-            createdAt: new Date().toISOString()
+            segments: parsed.segments,
+            createdAt: new Date().toISOString(),
+            platformMessageId: parsed.inboundMsgId ?? null,
+            senderId: parsed.senderId,
+            senderName: parsed.senderName,
           };
           // 使用 peerOpenId（QQ API 要求 openid），如果没有则回退到 peerId
           const targetId = parsed.peerOpenId || parsed.peerId;
-          // 传入 inboundMsgId 用于被动回复
           const inboundMsgId = parsed.inboundMsgId || undefined;
-          addPlatformLog('INFO', `分发消息到插件系统: text="${parsed.content.slice(0, 50)}" targetId=${targetId} peerType=${peerType} msgId=${inboundMsgId || 'none'}`);
-          // 传递额外的发送信息：targetId (openid)、peerType 和 inboundMsgId
-          await dispatchMessage(inboundMsg, targetId, peerType, inboundMsgId);
-          
-          // 通过 SSE 广播新消息到前端
+          addPlatformLog(
+            'INFO',
+            `分发消息到插件系统: text="${parsed.content.slice(0, 50)}" targetId=${targetId} peerType=${parsed.peerType} msgId=${inboundMsgId || 'none'}`,
+          );
+          await dispatchMessage(inboundMsg, {
+            peerId: targetId,
+            peerType: parsed.peerType,
+            inboundMsgId,
+            senderId: parsed.senderId,
+            senderName: parsed.senderName,
+            guildId: parsed.guildId,
+          });
+
           broadcastNewMessage(saved.conversationId, inboundMsg);
         }
       } else {
         const d = payload.d as Record<string, unknown> | undefined;
         const eventId = firstNonEmptyString(d?.id as string, payload.id);
         const isInboundLike = payload.t.includes('MESSAGE') || payload.t === 'INTERACTION_CREATE';
-        if (isInboundLike) {
+        if (isInboundLike && !parsed) {
           const rawSnippet = safePayloadSnippet(payload.d);
           addPlatformLog(
             'WARN',
-            `收到事件 ${payload.t}${eventId ? ` id=${eventId}` : ''} 但未命中解析规则，raw=${rawSnippet}`
+            `收到事件 ${payload.t}${eventId ? ` id=${eventId}` : ''} 但未命中解析规则，raw=${rawSnippet}`,
           );
         } else {
-          // 非消息事件（GUILD_*, CHANNEL_*, MEMBER_*, REACTION_*, FORUM_*, AUDIO_* 等）
           addPlatformLog('INFO', `收到事件 ${payload.t}${eventId ? ` id=${eventId}` : ''}`);
         }
       }
     }
   } catch (error) {
-    addPlatformLog('WARN', `解析 Gateway 消息失败: ${error instanceof Error ? error.message : String(error)}`);
+    addPlatformLog(
+      'WARN',
+      `解析 Gateway 消息失败: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
 
@@ -335,7 +402,10 @@ export async function connectGateway(accountId: string, forceRefreshToken = fals
 
     const resolvedIntents = gatewayIntents === 0 ? DEFAULT_INTENTS : gatewayIntents;
     if (gatewayIntents === 0) {
-      addPlatformLog('WARN', `QQ_GATEWAY_INTENTS 为 0，已自动回退到默认 intents=${resolvedIntents}`);
+      addPlatformLog(
+        'WARN',
+        `QQ_GATEWAY_INTENTS 为 0，已自动回退到默认 intents=${resolvedIntents}`,
+      );
     }
 
     gatewayIdentifyPayload = {
@@ -345,8 +415,8 @@ export async function connectGateway(accountId: string, forceRefreshToken = fals
       properties: {
         $os: 'linux',
         $browser: 'elaina-bot',
-        $device: 'elaina-bot'
-      }
+        $device: 'elaina-bot',
+      },
     };
 
     addPlatformLog('INFO', `连接 Gateway: ${gatewayUrl}`);
@@ -363,8 +433,8 @@ export async function connectGateway(accountId: string, forceRefreshToken = fals
     const socket = new WebSocket(gatewayUrl, {
       headers: {
         Authorization: `${qqAuthPrefix} ${token}`,
-        'X-Union-Appid': account.appId
-      }
+        'X-Union-Appid': account.appId,
+      },
     });
     gatewaySocket = socket;
 
@@ -376,7 +446,11 @@ export async function connectGateway(accountId: string, forceRefreshToken = fals
       platformStatus.lastConnectedAt = new Date().toISOString();
       addPlatformLog('INFO', `Gateway 已连接（账号：${account.name}）`);
       // 广播平台状态变化
-      broadcastPlatformStatus({ connected: true, accountId: account.id, accountName: account.name });
+      broadcastPlatformStatus({
+        connected: true,
+        accountId: account.id,
+        accountName: account.name,
+      });
     });
 
     socket.on('message', (raw: WebSocket.RawData) => {
@@ -425,7 +499,9 @@ export async function connectGateway(accountId: string, forceRefreshToken = fals
     setPlatformError(error);
 
     const msg = error instanceof Error ? error.message : String(error);
-    const canRetry = !msg.includes('账号缺少 AppID 或 AppSecret') && !msg.includes('该账号未配置 AppID 或 AppSecret');
+    const canRetry =
+      !msg.includes('账号缺少 AppID 或 AppSecret') &&
+      !msg.includes('该账号未配置 AppID 或 AppSecret');
     const shouldRefreshToken = /401|403|token|invalid session|认证|鉴权/i.test(msg);
     if (canRetry) {
       scheduleReconnect(shouldRefreshToken, '连接流程失败');
@@ -463,4 +539,9 @@ export function disconnectGateway(autoReconnect = true): void {
 }
 
 // 导出群组管理相关函数
-export { getGroupMembers, muteGroupMember, unmuteGroupMember, kickGroupMember } from './gateway-group.js';
+export {
+  getGroupMembers,
+  muteGroupMember,
+  unmuteGroupMember,
+  kickGroupMember,
+} from './gateway-group.js';

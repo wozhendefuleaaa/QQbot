@@ -1,6 +1,6 @@
 /**
  * QQ 机器人官方 API SDK
- * 
+ *
  * 完整适配官方 API v2，包含：
  * - Token 认证与自动刷新
  * - WebSocket Gateway 连接（Resume 支持）
@@ -8,7 +8,7 @@
  * - 消息发送（文本/Markdown/Ark/Embed/键盘/媒体）
  * - 消息撤回、文件上传
  * - 完整错误码映射与处理
- * 
+ *
  * 官方文档：https://bot.q.qq.com/wiki/develop/api-v2/
  */
 
@@ -58,12 +58,7 @@ export type {
   ApiError,
 } from './types.js';
 
-export {
-  GatewayOpcode,
-  Intent,
-  DEFAULT_INTENTS,
-  MessageType,
-} from './types.js';
+export { GatewayOpcode, Intent, DEFAULT_INTENTS, MessageType } from './types.js';
 
 // ---- 认证 ----
 export {
@@ -80,11 +75,7 @@ export {
 } from './auth.js';
 
 // ---- 错误码 ----
-export {
-  ErrorCode,
-  parseApiError,
-  getFriendlyErrorMessage,
-} from './errors.js';
+export { ErrorCode, parseApiError, getFriendlyErrorMessage } from './errors.js';
 
 export type { ErrorCategory, ParsedError } from './errors.js';
 
@@ -110,10 +101,7 @@ export { GatewayClient } from './gateway.js';
 export type { GatewayState, GatewayCallbacks } from './gateway.js';
 
 // ---- Segment & MessageBuilder ----
-export {
-  segment,
-  MessageBuilder,
-} from './segment.js';
+export { segment, MessageBuilder } from './segment.js';
 
 export type {
   SegmentType,

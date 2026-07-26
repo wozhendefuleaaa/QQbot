@@ -1,21 +1,16 @@
 /**
  * QQ 机器人认证模块
- * 
+ *
  * 负责 AccessToken 的获取、缓存、刷新
  * 基于官方文档：接口调用与鉴权
  */
 
-import {
-  AppAccessTokenResponse,
-  BotCredentials,
-  TokenCache,
-} from './types.js';
+import { AppAccessTokenResponse, BotCredentials, TokenCache } from './types.js';
 
 /** 默认 API 基地址 */
 export const QQ_API_BASE = process.env.QQ_API_BASE || 'https://bots.qq.com';
 /** 网关 API 基地址（消息发送等） */
-export const QQ_GATEWAY_API_BASE =
-  process.env.QQ_GATEWAY_API_BASE || 'https://api.sgroup.qq.com';
+export const QQ_GATEWAY_API_BASE = process.env.QQ_GATEWAY_API_BASE || 'https://api.sgroup.qq.com';
 /** Gateway URL（可环境变量预设） */
 export const QQ_GATEWAY_URL = process.env.QQ_GATEWAY_URL || '';
 /** Authorization 头前缀 */
@@ -27,14 +22,14 @@ const tokenCache = new Map<string, TokenCache>();
 /**
  * 获取 AppAccessToken
  * POST https://bots.qq.com/app/getAppAccessToken
- * 
+ *
  * @param credentials 机器人凭证
  * @param forceRefresh 是否强制刷新
  * @returns access_token 字符串
  */
 export async function fetchAccessToken(
   credentials: BotCredentials,
-  forceRefresh = false
+  forceRefresh = false,
 ): Promise<string> {
   const { appId, appSecret } = credentials;
   const now = Date.now();
@@ -61,7 +56,9 @@ export async function fetchAccessToken(
 
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
-    throw new Error(`获取 AccessToken 失败: HTTP ${res.status}${detail ? ` ${detail.slice(0, 200)}` : ''}`);
+    throw new Error(
+      `获取 AccessToken 失败: HTTP ${res.status}${detail ? ` ${detail.slice(0, 200)}` : ''}`,
+    );
   }
 
   const data = (await res.json()) as AppAccessTokenResponse;
@@ -90,7 +87,7 @@ export function authHeaders(credentials: { appId: string }, token: string): Reco
 
 /**
  * 安全执行 API 调用，401 时自动刷新 token 重试
- * 
+ *
  * @param credentials 机器人凭证
  * @param fn API 调用函数（接收当前 token）
  * @param retries 最大重试次数
@@ -98,7 +95,7 @@ export function authHeaders(credentials: { appId: string }, token: string): Reco
 export async function withAuthRetry<T>(
   credentials: BotCredentials,
   fn: (token: string) => Promise<T>,
-  retries = 1
+  retries = 1,
 ): Promise<T> {
   for (let attempt = 0; attempt <= retries; attempt++) {
     const forceRefresh = attempt > 0;

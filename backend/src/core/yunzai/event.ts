@@ -1,115 +1,271 @@
 /**
- * Yunzai 事件模块
- * 负责创建和管理 Yunzai 风格的事件对象
+ * Yunzai 事件对象构造。
+ *
+ * 语义严格对齐 Yunzai v3 `lib/plugins/loader.js` 的 `dealMsg()`：
+ *  - `e.msg`     只由 text 段拼接，并归一化全角 `＃井` → `#`、`※＊` → `*`，最后 trim
+ *  - `e.img`     image 段的 url 数组
+ *  - `e.file`    `{ name, fid }`
+ *  - `e.at`      **被 @ 到的 QQ 号（多个以最后一个为准）**，不是 boolean
+ *  - `e.atBot`   是否 @ 了机器人
+ *  - `e.isMaster` 是否主人 —— 主人命令的鉴权依据
+ *  - `e.hasAlias` 是否命中群配置的 botAlias 前缀（命中后从 e.msg 剥离）
+ *  - `e.logText` `[群名(昵称)]` / `[私聊][昵称(QQ)]`
+ *
+ * 旧实现里 `e.at` 是 boolean、`e.img`/`e.file`/`e.source`/`e.atBot`/`e.isMaster`
+ * 全部不存在，`attachments` 被解构出来却从未使用。
  */
 
-import { SegmentType, YunzaiEvent, YunzaiGroup, YunzaiFriend, YunzaiMember, YunzaiRuntime } from './types.js'
-import { segment, segmentToText, segmentToQQOfficial } from './segment.js'
-import { cfg } from './config.js'
+import {
+  SegmentType,
+  YunzaiEvent,
+  YunzaiGroup,
+  YunzaiFriend,
+  YunzaiMember,
+  YunzaiRuntime,
+} from './types.js';
+import { cfg, isMaster as checkIsMaster, isAdmin as checkIsAdmin } from './config.js';
+import { unifiedToYunzai, yunzaiToUnified } from './bridge.js';
+import { Handler } from './handler.js';
+import { renderTemplate } from './renderer.js';
+import { toCommandText, type MessageSegment } from '../message/index.js';
 
 /**
- * 从消息文本解析消息段数组
+ * 事件的平台能力接口。
+ * 只有 `sendSegments` 是必需的，其余按平台能力可选实现 —— 未实现时
+ * 对应方法返回 false/null，而不是像旧实现那样 console.log 一句然后假装成功。
  */
-function parseMessageToSegments(text: string): SegmentType[] {
-  const segments: SegmentType[] = []
-  let remaining = text
-  
-  // 匹配 @用户 和 @[昵称](qq) 格式
-  const atRegex = /@\[([^\]]*)\]\((\d+)\)|@(\d+)/g
-  
-  let lastIndex = 0
-  let match
-  
-  while ((match = atRegex.exec(remaining)) !== null) {
-    // 添加 @ 之前的文本
-    if (match.index > lastIndex) {
-      const textContent = remaining.slice(lastIndex, match.index).trim()
-      if (textContent) {
-        segments.push(segment.text(textContent))
-      }
-    }
-    
-    // 添加 @ 消息段
-    if (match[1] && match[2]) {
-      // @[昵称](qq) 格式
-      segments.push(segment.at(match[2], match[1]))
-    } else if (match[3]) {
-      // @qq 格式
-      segments.push(segment.at(match[3]))
-    }
-    
-    lastIndex = match.index + match[0].length
-  }
-  
-  // 添加剩余文本
-  if (lastIndex < remaining.length) {
-    const textContent = remaining.slice(lastIndex).trim()
-    if (textContent) {
-      segments.push(segment.text(textContent))
-    }
-  }
-  
-  // 如果没有解析出任何消息段，返回原始文本
-  if (segments.length === 0 && text.trim()) {
-    segments.push(segment.text(text))
-  }
-  
-  return segments
+export type YunzaiTransport = {
+  sendSegments: (
+    targetId: string,
+    targetType: 'user' | 'group',
+    segments: MessageSegment[],
+    options?: { replyMsgId?: string; quote?: boolean },
+  ) => Promise<{ messageId: string | null }>;
+  recallMessage?: (
+    targetId: string,
+    messageId: string,
+    targetType: 'user' | 'group',
+  ) => Promise<boolean>;
+  getGuildId?: (groupId: string) => string | undefined;
+  getGroupMemberInfo?: (groupId: string, userId: string) => Promise<Record<string, unknown> | null>;
+  getGroupMemberList?: (groupId: string) => Promise<Array<Record<string, unknown>>>;
+  setGroupBan?: (groupId: string, userId: string, duration: number) => Promise<boolean>;
+  setGroupKick?: (groupId: string, userId: string) => Promise<boolean>;
+  setGroupCard?: (groupId: string, userId: string, card: string) => Promise<boolean>;
+  getMessage?: (messageId: string) => Promise<Record<string, unknown> | null>;
+};
+
+export type YunzaiEventInput = {
+  id?: string;
+  message_id?: string;
+  content?: string;
+  /** 结构化内容；优先于 content */
+  segments?: MessageSegment[];
+  group_id?: string;
+  group_name?: string;
+  guild_id?: string;
+  channel_id?: string;
+  author?: { id?: string; username?: string; avatar?: string };
+  member?: { nick?: string; roles?: string[] };
+  mentions?: Array<{ id?: string; username?: string; avatar?: string }>;
+  /** 机器人自身 ID，用于判断 atBot */
+  self_id?: string;
+};
+
+/** 兼容旧签名的发送回调 */
+type LegacySend = (
+  targetId: string,
+  targetType: 'user' | 'group',
+  text: string,
+  msgId?: string,
+) => Promise<void>;
+
+function isLegacySend(value: unknown): value is LegacySend {
+  return typeof value === 'function';
 }
 
-/**
- * 创建 Yunzai 风格的事件对象
- */
+/** 把旧的纯文本回调包成 transport，保证既有调用点不破 */
+function legacyTransport(send: LegacySend): YunzaiTransport {
+  return {
+    sendSegments: async (targetId, targetType, segments, options) => {
+      const { toPlainText } = await import('../message/plain.js');
+      await send(targetId, targetType, toPlainText(segments), options?.replyMsgId);
+      return { messageId: null };
+    },
+  };
+}
+
 export function createYunzaiEvent(
-  messageEvent: any,
+  messageEvent: YunzaiEventInput,
   botId: string,
-  sendMessage: (targetId: string, targetType: 'user' | 'group', text: string, msgId?: string) => Promise<void>,
-  getGuildId?: (groupId: string) => string | undefined
+  transportOrSend: YunzaiTransport | LegacySend,
+  getGuildId?: (groupId: string) => string | undefined,
 ): YunzaiEvent {
-  const { author, content, group_id, guild_id, channel_id, id: message_id, attachments, mentions } = messageEvent
-  
-  // 解析消息内容为消息段
-  const messageSegments = parseMessageToSegments(content || '')
-  
-  // 解析 @ 用户列表
-  const atUser = (mentions || []).map((m: any) => ({
-    id: m.id,
-    name: m.username || '',
-    avatar: m.avatar || ''
-  }))
-  
-  // 判断消息类型
-  const isGroup = !!(group_id || guild_id)
-  const isPrivate = !isGroup
-  
-  // 创建用户信息
-  const user_id = author?.id || ''
-  const user_name = author?.username || ''
-  
-  // 创建群组对象
-  let group: YunzaiGroup | undefined
+  const transport: YunzaiTransport = isLegacySend(transportOrSend)
+    ? legacyTransport(transportOrSend)
+    : transportOrSend;
+
+  const {
+    author,
+    content,
+    group_id,
+    guild_id,
+    channel_id,
+    id: message_id,
+    mentions,
+  } = messageEvent;
+
+  const selfId = messageEvent.self_id || botId;
+
+  // 优先使用结构化段；没有时才从纯文本反推
+  const unified: MessageSegment[] =
+    messageEvent.segments && messageEvent.segments.length > 0
+      ? messageEvent.segments
+      : content
+        ? [{ type: 'text', text: content }]
+        : [];
+
+  const messageSegments: SegmentType[] = unifiedToYunzai(unified);
+
+  const isGroup = !!(group_id || guild_id || channel_id);
+  const isPrivate = !isGroup;
+  const actualGroupId = group_id || channel_id || '';
+
+  const user_id = author?.id || '';
+  const user_name = author?.username || '';
+
+  // ---------- dealMsg 语义 ----------
+
+  /** e.msg：只取 text 段，做前缀归一化 */
+  let msg = toCommandText(unified);
+
+  /** e.img：全部图片 URL */
+  const img = unified
+    .filter((s): s is Extract<MessageSegment, { type: 'image' }> => s.type === 'image')
+    .map((s) => s.url || s.file || '')
+    .filter(Boolean);
+
+  /** e.file：第一个文件段 */
+  const fileSeg = unified.find(
+    (s): s is Extract<MessageSegment, { type: 'file' }> => s.type === 'file',
+  );
+  const file = fileSeg
+    ? { name: fileSeg.name || '', fid: fileSeg.fileId || fileSeg.file || '' }
+    : undefined;
+
+  /** e.at / e.atBot：多个 at 以最后一个为准，@到自己算 atBot */
+  let at: string | undefined;
+  let atBot = false;
+  for (const s of unified) {
+    if (s.type !== 'at') continue;
+    if (s.qq === selfId || s.qq === botId) {
+      atBot = true;
+    } else {
+      at = s.qq;
+    }
+  }
+
+  /** e.source / e.getReply()：引用的消息 */
+  const replySeg = unified.find(
+    (s): s is Extract<MessageSegment, { type: 'reply' }> => s.type === 'reply',
+  );
+  const source: { message_id: string; user_id?: string } | undefined = replySeg
+    ? { message_id: replySeg.id, user_id: replySeg.userId }
+    : undefined;
+
+  const atUser = (mentions || [])
+    .filter((m) => m?.id)
+    .map((m) => ({ id: m.id as string, name: m.username || '', avatar: m.avatar || '' }));
+
+  /** e.isMaster / 群配置别名剥离 */
+  const isMasterUser = checkIsMaster(user_id);
+
+  let hasAlias = false;
+  if (msg && isGroup) {
+    const groupCfg = cfg.getGroup(botId, actualGroupId);
+    const aliases = Array.isArray(groupCfg.botAlias)
+      ? groupCfg.botAlias
+      : groupCfg.botAlias
+        ? [groupCfg.botAlias]
+        : [];
+    for (const alias of aliases) {
+      if (alias && msg.startsWith(alias)) {
+        msg = msg.slice(alias.length).trim();
+        hasAlias = true;
+        break;
+      }
+    }
+  }
+
+  const card = messageEvent.member?.nick || user_name || '';
+  const role: 'owner' | 'admin' | 'member' = messageEvent.member?.roles?.includes('owner')
+    ? 'owner'
+    : messageEvent.member?.roles?.includes('admin')
+      ? 'admin'
+      : 'member';
+
+  const groupName = messageEvent.group_name || '';
+  const logText = isGroup
+    ? `[${groupName || actualGroupId}(${card || user_id})]`
+    : `[私聊][${user_name || user_id}(${user_id})]`;
+
+  // ---------- 发送辅助 ----------
+
+  const targetId = isGroup ? actualGroupId : user_id;
+  const targetType: 'user' | 'group' = isGroup ? 'group' : 'user';
+
+  async function doSend(
+    to: string,
+    type: 'user' | 'group',
+    message: unknown,
+    options: { quote?: boolean; recallMsg?: number; at?: boolean | string; msgId?: string } = {},
+  ) {
+    const segments = yunzaiToUnified(message as SegmentType | SegmentType[] | string);
+
+    // data.at：在消息开头插入 @
+    if (options.at) {
+      const atTarget = typeof options.at === 'string' ? options.at : user_id;
+      if (atTarget) segments.unshift({ type: 'at', qq: atTarget });
+    }
+
+    // quote=true：引用原消息
+    const replyMsgId = options.msgId ?? (options.quote ? message_id : undefined);
+    if (options.quote && message_id && !segments.some((s) => s.type === 'reply')) {
+      segments.unshift({ type: 'reply', id: message_id });
+    }
+
+    const result = await transport.sendSegments(to, type, segments, {
+      replyMsgId: replyMsgId || message_id,
+      quote: options.quote,
+    });
+
+    // data.recallMsg：N 秒后撤回
+    if (options.recallMsg && options.recallMsg > 0 && result.messageId && transport.recallMessage) {
+      setTimeout(() => {
+        void transport.recallMessage?.(to, result.messageId as string, type).catch(() => {
+          /* 撤回失败不影响主流程 */
+        });
+      }, options.recallMsg * 1000);
+    }
+
+    return { message_id: result.messageId || '' };
+  }
+
+  // ---------- group / friend / member ----------
+
+  let group: YunzaiGroup | undefined;
   if (isGroup) {
-    const actualGroupId = group_id || channel_id || ''
     group = {
       group_id: actualGroupId,
-      group_name: messageEvent.group_name || '',
-      guild_id: guild_id || (getGuildId ? getGuildId(actualGroupId) : undefined),
-      sendMsg: async (msg: string | SegmentType | SegmentType[]) => {
-        const text = typeof msg === 'string' ? msg : segmentToText(msg)
-        await sendMessage(actualGroupId, 'group', text)
-      },
-      recallMsg: async (messageId: string) => {
-        console.log(`[Yunzai] group.recallMsg called: ${actualGroupId}/${messageId}`)
-      },
-      makeForwardMsg: async (messages: any[]) => {
-        const bot = (globalThis as any).Bot
-        if (bot?.makeForwardMsg) {
-          return bot.makeForwardMsg(messages)
-        }
-        return {
-          type: 'forward',
-          data: messages
-        }
+      group_name: groupName,
+      guild_id: guild_id || (getGuildId ?? transport.getGuildId)?.(actualGroupId),
+      sendMsg: async (m) => doSend(actualGroupId, 'group', m),
+      recallMsg: async (messageId: string) =>
+        (await transport.recallMessage?.(actualGroupId, messageId, 'group')) ?? false,
+      makeForwardMsg: async (messages: unknown[]) => {
+        const bot = (globalThis as { Bot?: { makeForwardMsg?: (m: unknown[]) => unknown } }).Bot;
+        if (bot?.makeForwardMsg) return bot.makeForwardMsg(messages);
+        return { type: 'forward', data: messages };
       },
       pickMember: (userId: string): YunzaiMember => ({
         user_id: userId,
@@ -117,223 +273,208 @@ export function createYunzaiEvent(
         card: '',
         role: 'member',
         info: {},
-        sendMsg: async (msg: any) => {
-          const text = typeof msg === 'string' ? msg : segmentToText(msg)
-          await sendMessage(actualGroupId, 'group', text)
-        },
-        kick: async () => {
-          console.log(`[Yunzai] pickMember.kick called: ${actualGroupId}/${userId}`)
-        },
-        ban: async (duration: number = 0) => {
-          console.log(`[Yunzai] pickMember.ban called: ${actualGroupId}/${userId} duration=${duration}`)
-        }
+        sendMsg: async (m: unknown) => doSend(actualGroupId, 'group', m),
+        kick: async () => (await transport.setGroupKick?.(actualGroupId, userId)) ?? false,
+        ban: async (duration = 0) =>
+          (await transport.setGroupBan?.(actualGroupId, userId, duration)) ?? false,
+        getInfo: async () => transport.getGroupMemberInfo?.(actualGroupId, userId) ?? null,
       }),
-      kickMember: async (userId: string) => {
-        console.log(`[Yunzai] group.kickMember called: ${actualGroupId}/${userId}`)
+      getMemberMap: async () => {
+        const list = (await transport.getGroupMemberList?.(actualGroupId)) ?? [];
+        const map = new Map<string, Record<string, unknown>>();
+        for (const m of list) map.set(String(m.user_id ?? m.member_openid ?? ''), m);
+        return map;
       },
-      muteMember: async (userId: string, duration: number = 0) => {
-        console.log(`[Yunzai] group.muteMember called: ${actualGroupId}/${userId} duration=${duration}`)
-      }
-    }
+      getInfo: async () => ({ group_id: actualGroupId, group_name: groupName }),
+      kickMember: async (userId: string) =>
+        (await transport.setGroupKick?.(actualGroupId, userId)) ?? false,
+      muteMember: async (userId: string, duration = 0) =>
+        (await transport.setGroupBan?.(actualGroupId, userId, duration)) ?? false,
+    } as YunzaiGroup;
   }
-  
-  // 创建好友对象
-  let friend: YunzaiFriend | undefined
+
+  let friend: YunzaiFriend | undefined;
   if (isPrivate) {
     friend = {
       user_id,
       nickname: user_name,
-      sendMsg: async (msg: string | SegmentType | SegmentType[]) => {
-        const text = typeof msg === 'string' ? msg : segmentToText(msg)
-        await sendMessage(user_id, 'user', text)
-      }
-    }
+      sendMsg: async (m) => doSend(user_id, 'user', m),
+      recallMsg: async (messageId: string) =>
+        (await transport.recallMessage?.(user_id, messageId, 'user')) ?? false,
+    } as YunzaiFriend;
   }
-  
-  // 创建成员对象
-  let member: YunzaiMember | undefined
+
+  let member: YunzaiMember | undefined;
   if (isGroup) {
     member = {
       user_id,
       nickname: user_name,
-      card: messageEvent.member?.nick || '',
-      role: messageEvent.member?.roles?.includes('admin') ? 'admin' : 
-            messageEvent.member?.roles?.includes('owner') ? 'owner' : 'member',
-      info: messageEvent.member || {}
-    }
+      card,
+      role,
+      is_owner: role === 'owner',
+      is_admin: role === 'admin' || role === 'owner',
+      // Yunzai 的 filtPermission 会先检查 `e.member?._info` 是否已就绪
+      _info: messageEvent.member || {},
+      info: messageEvent.member || {},
+      getInfo: async () => transport.getGroupMemberInfo?.(actualGroupId, user_id) ?? null,
+    } as YunzaiMember;
   }
-  
-  // 创建运行时对象
+
+  // ---------- runtime ----------
+
   const runtime: YunzaiRuntime = {
     cfg,
+    // 接到真实的 Handler 总线（旧实现这里是硬编码的 false/null）
     handler: {
-      has: (key: string) => false,
-      call: async (key: string, e: any, args?: any) => null,
-      callAll: async (key: string, e: any, args?: any) => null
+      has: (key: string) => Handler.has(key),
+      call: async (key: string, e: unknown, args?: unknown) => Handler.call(key, e, args),
+      callAll: async (key: string, e: unknown, args?: unknown) => Handler.call(key, e, args, true),
     },
-    render: async (plugin: string, path: string, data?: any, cfg?: any) => {
-      // 简化的渲染实现
-      console.log(`[Yunzai] Render called: ${plugin}/${path}`)
-      return null
-    },
+    render: async (plugin: string, tplPath: string, data?: unknown, renderCfg?: unknown) =>
+      renderTemplate(plugin, tplPath, data, renderCfg),
     initUser: async () => {
-      // 用户初始化
-    }
-  }
-  
-  // 创建事件对象
-  const e: YunzaiEvent = {
-    // 基础信息
+      /* 需要 MysInfo/NoteUser 生态，本平台不提供 */
+    },
+  };
+
+  const e: Record<string, unknown> = {
     user_id,
-    self_id: botId,
-    message_id: message_id || '',
-    // msg_id 别名（兼容云崽插件习惯使用 e.msg_id）
-    get msg_id(): string | undefined { return this.message_id; },
-    set msg_id(v: string | undefined) { this.message_id = v || ''; },
+    self_id: selfId,
+    message_id: message_id || messageEvent.message_id || '',
     message: messageSegments,
     raw_message: content || '',
-    msg: content || '',
+    msg,
     time: Math.floor(Date.now() / 1000),
-    
-    // 消息类型
+
     message_type: isGroup ? 'group' : 'private',
     sub_type: isGroup ? 'normal' : 'friend',
     post_type: 'message',
-    
-    // 群组信息
-    group_id: isGroup ? (group_id || channel_id || '') : undefined,
-    group_name: messageEvent.group_name || '',
+
+    group_id: isGroup ? actualGroupId : undefined,
+    group_name: groupName,
     group,
     guild_id,
     channel_id,
-    
-    // 私聊信息
+
     friend,
-    
-    // 成员信息
     member,
-    
-    // 用户信息
+
     sender: {
       user_id,
       nickname: user_name,
-      card: messageEvent.member?.nick || '',
-      role: member?.role || 'member'
+      card,
+      role,
     },
-    
-    // 类型标识
+
     isGroup,
     isPrivate,
-    
-    // @ 用户列表
+    isGuild: !!guild_id,
+    isMaster: isMasterUser,
+    isAdminUser: checkIsAdmin(user_id),
+
+    // dealMsg 产出的字段
+    img,
+    file,
+    at,
+    atBot,
+    source,
+    hasAlias,
+    logText,
+    logFnc: '',
+
     atUser,
-    at: atUser.length > 0,
-    hasAlias: false,
-    
-    // 消息段
     segments: messageSegments,
-    
-    // 原始事件
+    /** 平台无关的段数组，插件可以直接拿去做富媒体处理 */
+    unifiedSegments: unified,
+
     originalEvent: messageEvent,
-    
-    // 运行时
     runtime,
-    
-    // 回复方法
-    reply: async (msg: any, quote: boolean = false, options: any = {}) => {
-      const text = typeof msg === 'string' ? msg : segmentToText(msg)
-      const targetId = isGroup ? (group_id || channel_id || '') : user_id
-      const targetType = isGroup ? 'group' : 'user'
-      
-      await sendMessage(targetId, targetType, text, options.msgId)
-      return { message_id: '' }
-    },
-    
-    // 回复消息方法
-    replyMsg: async (msg: any) => {
-      const text = typeof msg === 'string' ? msg : segmentToText(msg)
-      const targetId = isGroup ? (group_id || channel_id || '') : user_id
-      const targetType = isGroup ? 'group' : 'user'
-      
-      await sendMessage(targetId, targetType, text)
-      return { message_id: '' }
+
+    reply: async (m: unknown, quote = false, data: Record<string, unknown> = {}) =>
+      doSend(targetId, targetType, m, {
+        quote,
+        recallMsg: typeof data.recallMsg === 'number' ? data.recallMsg : undefined,
+        at: data.at as boolean | string | undefined,
+        msgId: data.msgId as string | undefined,
+      }),
+
+    replyMsg: async (m: unknown) => doSend(targetId, targetType, m),
+
+    /** 取回被引用的消息 */
+    getReply: async () => {
+      if (!source?.message_id) return null;
+      return transport.getMessage?.(source.message_id) ?? null;
     },
 
-    bot: (globalThis as any).Bot,
+    bot: (globalThis as { Bot?: unknown }).Bot,
+
     recall: async () => {
-      console.log(`[Yunzai] recall called: ${message_id || ''}`)
+      if (!message_id) return false;
+      return (await transport.recallMessage?.(targetId, message_id, targetType)) ?? false;
     },
-    
-    // 获取 @ 用户列表
-    getAtUser: () => atUser.map((u: { id: string }) => u.id),
-    
-    // 是否有 @
-    hasAt: () => atUser.length > 0,
-    
-    // 是否 @ 指定用户
-    isAt: (userId: string) => atUser.some((u: { id: string }) => u.id === userId),
-    
-    // 日志方法
+
+    getAtUser: () => atUser.map((u) => u.id),
+    hasAt: () => atUser.length > 0 || !!at,
+    isAt: (userId: string) => atUser.some((u) => u.id === userId) || at === userId,
+
     log: {
-      info: (...args: any[]) => console.log('[Yunzai]', ...args),
-      warn: (...args: any[]) => console.warn('[Yunzai]', ...args),
-      error: (...args: any[]) => console.error('[Yunzai]', ...args),
-      debug: (...args: any[]) => console.debug('[Yunzai]', ...args)
-    }
-  }
-  
-  return e
+      info: (...args: unknown[]) => console.log('[Yunzai]', ...args),
+      warn: (...args: unknown[]) => console.warn('[Yunzai]', ...args),
+      error: (...args: unknown[]) => console.error('[Yunzai]', ...args),
+      debug: (...args: unknown[]) => console.debug('[Yunzai]', ...args),
+    },
+  };
+
+  // 云崽插件习惯用 e.msg_id，做成 message_id 的别名。
+  // 对象字面量里的 get/set 无法声明 this 类型，所以用 defineProperty。
+  Object.defineProperty(e, 'msg_id', {
+    enumerable: true,
+    configurable: true,
+    get(): string {
+      return e.message_id as string;
+    },
+    set(v: string | undefined) {
+      e.message_id = v || '';
+    },
+  });
+
+  return e as unknown as YunzaiEvent;
 }
 
-/**
- * 创建频道消息事件
- */
+/** 频道消息事件 */
 export function createGuildMessageEvent(
-  messageEvent: any,
+  messageEvent: YunzaiEventInput,
   botId: string,
-  sendMessage: (targetId: string, targetType: 'user' | 'group', text: string, msgId?: string) => Promise<void>
+  transport: YunzaiTransport | LegacySend,
 ): YunzaiEvent {
-  const event = createYunzaiEvent(messageEvent, botId, sendMessage)
-  
-  // 覆盖频道特有属性
-  event.guild_id = messageEvent.guild_id
-  event.channel_id = messageEvent.channel_id
-  event.sub_type = 'guild'
-  
-  return event
+  const event = createYunzaiEvent(messageEvent, botId, transport);
+  event.guild_id = messageEvent.guild_id;
+  event.channel_id = messageEvent.channel_id;
+  event.sub_type = 'guild';
+  return event;
 }
 
-/**
- * 创建私聊消息事件
- */
+/** 私聊消息事件 */
 export function createPrivateMessageEvent(
-  messageEvent: any,
+  messageEvent: YunzaiEventInput,
   botId: string,
-  sendMessage: (targetId: string, targetType: 'user' | 'group', text: string, msgId?: string) => Promise<void>
+  transport: YunzaiTransport | LegacySend,
 ): YunzaiEvent {
-  const event = createYunzaiEvent(messageEvent, botId, sendMessage)
-  
-  // 覆盖私聊特有属性
-  event.message_type = 'private'
-  event.sub_type = 'friend'
-  
-  return event
+  const event = createYunzaiEvent(messageEvent, botId, transport);
+  event.message_type = 'private';
+  event.sub_type = 'friend';
+  return event;
 }
 
-/**
- * 创建群消息事件
- */
+/** 群消息事件 */
 export function createGroupMessageEvent(
-  messageEvent: any,
+  messageEvent: YunzaiEventInput,
   botId: string,
-  sendMessage: (targetId: string, targetType: 'user' | 'group', text: string, msgId?: string) => Promise<void>,
-  getGuildId?: (groupId: string) => string | undefined
+  transport: YunzaiTransport | LegacySend,
+  getGuildId?: (groupId: string) => string | undefined,
 ): YunzaiEvent {
-  const event = createYunzaiEvent(messageEvent, botId, sendMessage, getGuildId)
-  
-  // 覆盖群消息特有属性
-  event.message_type = 'group'
-  event.sub_type = 'normal'
-  
-  return event
+  const event = createYunzaiEvent(messageEvent, botId, transport, getGuildId);
+  event.message_type = 'group';
+  event.sub_type = 'normal';
+  return event;
 }

@@ -36,8 +36,10 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: qqbot-platform
+    # .env 不存在时不阻塞启动（仓库只提供 .env.example）
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       - NODE_ENV=production
       - DB_HOST=mysql
@@ -50,12 +52,13 @@ services:
     ports:
       - "3000:3000"   # 前端界面 + 后端 API（同端口）
     volumes:
-      # 插件目录持久化
+      # 用户自己的插件目录（会覆盖镜像内的同名路径，内置示例插件在 dist 里）
       - ./backend/plugins:/app/backend/plugins
-      - ./backend/src/plugins:/app/backend/src/plugins
-      # 数据库文件（可选，用于 SQLite）
+      # 云崽插件包：把 Yunzai 插件包整个放进宿主机的这个目录即可
+      # lib 垫片与默认配置由后端启动时自动生成
+      - qqbot_yunzai:/app/backend/yunzai
+      # 持久化数据
       - qqbot_data:/app/data
-      # 日志持久化
       - qqbot_logs:/app/logs
     depends_on:
       mysql:
@@ -68,4 +71,5 @@ volumes:
   mysql_data:
   redis_data:
   qqbot_data:
+  qqbot_yunzai:
   qqbot_logs:

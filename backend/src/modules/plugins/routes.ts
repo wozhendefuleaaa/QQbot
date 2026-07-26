@@ -9,7 +9,7 @@ import {
   unloadPlugin,
   getPluginConfig,
   updatePluginConfig,
-  getPluginsDir
+  getPluginsDir,
 } from '../../core/plugin-manager.js';
 import fs from 'fs';
 import path from 'path';
@@ -21,7 +21,7 @@ export function registerPluginRoutes(app: Express) {
     try {
       const pluginId = req.params.id;
       const PLUGINS_DIR = getPluginsDir();
-      
+
       // 处理云崽插件的特殊ID格式（如 test-yunzai-plugins-0, test-yunzai-plugins-1 等）
       // 这些插件来自同一个文件，需要提取原始文件名
       let basePluginId = pluginId;
@@ -35,10 +35,10 @@ export function registerPluginRoutes(app: Express) {
           basePluginId = baseName;
         }
       }
-      
+
       const pluginFile = path.join(PLUGINS_DIR, `${basePluginId}.ts`);
       const jsPluginFile = path.join(PLUGINS_DIR, `${basePluginId}.js`);
-      
+
       let filePath = '';
       if (fs.existsSync(pluginFile)) {
         filePath = pluginFile;
@@ -48,7 +48,7 @@ export function registerPluginRoutes(app: Express) {
         res.status(404).json({ error: '插件文件不存在' });
         return;
       }
-      
+
       const source = fs.readFileSync(filePath, 'utf-8');
       res.json({ source, filename: path.basename(filePath) });
     } catch (err) {
@@ -75,29 +75,29 @@ export function registerPluginRoutes(app: Express) {
       }
 
       const filePath = path.join(PLUGINS_DIR, safeName);
-      
+
       // 检查是否已存在
       if (fs.existsSync(filePath)) {
         res.status(409).json({ error: '同名插件文件已存在' });
         return;
       }
-      
+
       // 写入文件
       fs.writeFileSync(filePath, content, 'utf-8');
-      
+
       // 从文件名提取插件ID（去掉扩展名）
       const pluginId = safeName.replace(/\.(ts|js)$/, '');
-      
+
       // 尝试加载插件
       const loadedPlugin = await loadPluginFromFile(filePath);
-      
+
       if (loadedPlugin) {
         // 处理单个插件或插件数组
         const pluginArray = Array.isArray(loadedPlugin) ? loadedPlugin : [loadedPlugin];
-        
+
         for (const plugin of pluginArray) {
           // 检查是否已存在于 plugins 数组中
-          const existingIndex = plugins.findIndex(p => p.id === plugin.id);
+          const existingIndex = plugins.findIndex((p) => p.id === plugin.id);
           if (existingIndex < 0) {
             // 添加到 plugins 数组
             const newPluginInfo: PluginInfo = {
@@ -108,19 +108,24 @@ export function registerPluginRoutes(app: Express) {
               author: plugin.author || 'Unknown',
               enabled: true,
               priority: plugin.priority || 50,
-              updatedAt: nowIso()
+              updatedAt: nowIso(),
             };
             plugins.push(newPluginInfo);
           }
           addSystemLog('INFO', 'plugin', `已上传并加载插件：${plugin.name} (${safeName})`);
         }
-        
+
         savePluginsToDisk();
         for (const plugin of pluginArray) {
           broadcastPluginStatus(plugin.id, 'loaded');
         }
         const firstPlugin = pluginArray[0];
-        res.status(201).json({ id: firstPlugin.id, filename: safeName, loaded: true, count: pluginArray.length });
+        res.status(201).json({
+          id: firstPlugin.id,
+          filename: safeName,
+          loaded: true,
+          count: pluginArray.length,
+        });
       } else {
         addSystemLog('WARN', 'plugin', `已上传插件文件但加载失败：${safeName}`);
         res.status(201).json({ id: pluginId, filename: safeName, loaded: false });
@@ -144,7 +149,7 @@ export function registerPluginRoutes(app: Express) {
       const pluginId = req.params.id;
       const tsFile = path.join(PLUGINS_DIR, `${pluginId}.ts`);
       const jsFile = path.join(PLUGINS_DIR, `${pluginId}.js`);
-      
+
       let filePath = '';
       if (fs.existsSync(tsFile)) {
         filePath = tsFile;
@@ -154,9 +159,9 @@ export function registerPluginRoutes(app: Express) {
         // 默认创建 .ts 文件
         filePath = tsFile;
       }
-      
+
       fs.writeFileSync(filePath, content, 'utf-8');
-      
+
       addSystemLog('INFO', 'plugin', `已保存插件源码：${path.basename(filePath)}`);
       res.json({ success: true, filename: path.basename(filePath) });
     } catch (err) {
@@ -167,11 +172,11 @@ export function registerPluginRoutes(app: Express) {
   // 获取插件注册表（合并已加载插件的详细信息）
   app.get('/api/plugins', (_req, res) => {
     const loaded = getLoadedPlugins();
-    const loadedMap = new Map(loaded.map(p => [p.id, p]));
-    const registeredMap = new Map(plugins.map(p => [p.id, p]));
-    
+    const loadedMap = new Map(loaded.map((p) => [p.id, p]));
+    const registeredMap = new Map(plugins.map((p) => [p.id, p]));
+
     // 首先处理已注册的插件（来自 plugins.json）
-    const mergedPlugins = plugins.map(p => {
+    const mergedPlugins = plugins.map((p) => {
       const loadedPlugin = loadedMap.get(p.id);
       return {
         ...p,
@@ -180,15 +185,15 @@ export function registerPluginRoutes(app: Express) {
         priority: loadedPlugin?.priority ?? p.priority,
         hasOnMessage: !!loadedPlugin?.onMessage,
         hasCronJobs: !!(loadedPlugin?.cronJobs && loadedPlugin.cronJobs.length > 0),
-        commands: loadedPlugin?.commands?.map(cmd => ({
+        commands: loadedPlugin?.commands?.map((cmd) => ({
           name: cmd.name,
           description: cmd.description,
           usage: cmd.usage,
-          permission: cmd.permission
-        }))
+          permission: cmd.permission,
+        })),
       };
     });
-    
+
     // 添加已加载但未注册的插件（来自文件系统扫描）
     for (const loadedPlugin of loaded) {
       if (!registeredMap.has(loadedPlugin.id)) {
@@ -203,17 +208,17 @@ export function registerPluginRoutes(app: Express) {
           loaded: true,
           hasOnMessage: !!loadedPlugin.onMessage,
           hasCronJobs: !!(loadedPlugin.cronJobs && loadedPlugin.cronJobs.length > 0),
-          commands: loadedPlugin.commands?.map(cmd => ({
+          commands: loadedPlugin.commands?.map((cmd) => ({
             name: cmd.name,
             description: cmd.description,
             usage: cmd.usage,
-            permission: cmd.permission
+            permission: cmd.permission,
           })),
-          updatedAt: new Date().toISOString()
+          updatedAt: new Date().toISOString(),
         });
       }
     }
-    
+
     res.json({ items: mergedPlugins });
   });
 
@@ -221,15 +226,15 @@ export function registerPluginRoutes(app: Express) {
   app.get('/api/plugins/loaded', (_req, res) => {
     const loaded = getLoadedPlugins();
     res.json({
-      items: loaded.map(p => ({
+      items: loaded.map((p) => ({
         id: p.id,
         name: p.name,
         version: p.version,
         description: p.description,
         enabled: p.enabled,
         priority: p.priority,
-        commandCount: p.commands?.length || 0
-      }))
+        commandCount: p.commands?.length || 0,
+      })),
     });
   });
 
@@ -237,13 +242,13 @@ export function registerPluginRoutes(app: Express) {
   app.get('/api/plugins/commands', (_req, res) => {
     const commands = getAvailableCommands();
     res.json({
-      items: commands.map(c => ({
+      items: commands.map((c) => ({
         plugin: c.plugin,
         name: c.command.name,
         aliases: c.command.aliases,
         description: c.command.description,
-        usage: c.command.usage
-      }))
+        usage: c.command.usage,
+      })),
     });
   });
 
@@ -282,7 +287,7 @@ export function registerPluginRoutes(app: Express) {
       enabled: true,
       version: version || '1.0.0',
       description: description || '自定义插件',
-      updatedAt: nowIso()
+      updatedAt: nowIso(),
     };
 
     plugins.unshift(item);
@@ -327,7 +332,10 @@ export function registerPluginRoutes(app: Express) {
       const reloaded = await reloadPlugin(item.id);
       if (reloaded) {
         broadcastPluginStatus(reloaded.id, 'reloaded');
-        res.json({ ok: true, plugin: { id: reloaded.id, name: reloaded.name, version: reloaded.version } });
+        res.json({
+          ok: true,
+          plugin: { id: reloaded.id, name: reloaded.name, version: reloaded.version },
+        });
       } else {
         res.status(400).json({ error: '插件文件未找到' });
       }
@@ -353,7 +361,7 @@ export function registerPluginRoutes(app: Express) {
   app.get('/api/plugins/health', (_req, res) => {
     const loaded = getLoadedPlugins();
     const PLUGINS_DIR = getPluginsDir();
-    
+
     type PluginHealthEntry = {
       id: string;
       name: string;
@@ -367,15 +375,15 @@ export function registerPluginRoutes(app: Express) {
       loadedAt: string;
       uptime: number;
     };
-    
-    const healthData: PluginHealthEntry[] = loaded.map(plugin => {
+
+    const healthData: PluginHealthEntry[] = loaded.map((plugin) => {
       const stats = pluginHealthStats.get(plugin.id) || {
         messageCount: 0,
         errorCount: 0,
         lastActiveAt: null as string | null,
         loadedAt: new Date().toISOString(),
       };
-      
+
       return {
         id: plugin.id,
         name: plugin.name,
@@ -390,10 +398,10 @@ export function registerPluginRoutes(app: Express) {
         uptime: Date.now() - new Date(stats.loadedAt).getTime(),
       };
     });
-    
+
     // 加上已注册但未加载的插件（error状态）
     for (const p of plugins) {
-      if (!loaded.find(l => l.id === p.id) && p.enabled) {
+      if (!loaded.find((l) => l.id === p.id) && p.enabled) {
         healthData.push({
           id: p.id,
           name: p.name,
@@ -409,16 +417,16 @@ export function registerPluginRoutes(app: Express) {
         });
       }
     }
-    
+
     res.json({
       total: plugins.length,
       loaded: loaded.length,
-      errored: plugins.filter(p => p.enabled && !loaded.find(l => l.id === p.id)).length,
-      disabled: plugins.filter(p => !p.enabled).length,
+      errored: plugins.filter((p) => p.enabled && !loaded.find((l) => l.id === p.id)).length,
+      disabled: plugins.filter((p) => !p.enabled).length,
       plugins: healthData,
     });
   });
-  
+
   // 重置插件健康统计
   app.delete('/api/plugins/:id/health', (req, res) => {
     pluginHealthStats.delete(req.params.id);
@@ -427,9 +435,12 @@ export function registerPluginRoutes(app: Express) {
 }
 
 // 插件健康统计（内存中）
-export const pluginHealthStats = new Map<string, {
-  messageCount: number;
-  errorCount: number;
-  lastActiveAt: string | null;
-  loadedAt: string;
-}>();
+export const pluginHealthStats = new Map<
+  string,
+  {
+    messageCount: number;
+    errorCount: number;
+    lastActiveAt: string | null;
+    loadedAt: string;
+  }
+>();

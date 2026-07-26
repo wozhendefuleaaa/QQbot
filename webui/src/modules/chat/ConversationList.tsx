@@ -27,7 +27,7 @@ export function ConversationList({
   onSelectConversation,
   filterAccountId,
   onConversationUpdate,
-  mobileMode = false
+  mobileMode = false,
 }: Props) {
   const [keyword, setKeyword] = useState('');
   const [showPinnedOnly, setShowPinnedOnly] = useState(false);
@@ -76,7 +76,8 @@ export function ConversationList({
     const q = keyword.trim().toLowerCase();
     if (q) {
       items = items.filter((c) => {
-        const haystack = `${c.peerName} ${c.peerId} ${c.lastMessage} ${c.remark || ''} ${(c.tags || []).join(' ')}`.toLowerCase();
+        const haystack =
+          `${c.peerName} ${c.peerId} ${c.lastMessage} ${c.remark || ''} ${(c.tags || []).join(' ')}`.toLowerCase();
         return haystack.includes(q);
       });
     }
@@ -112,7 +113,7 @@ export function ConversationList({
       await api(`/api/conversations/${convId}/tags`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tag: newTagInput.trim() })
+        body: JSON.stringify({ tag: newTagInput.trim() }),
       });
       setNewTagInput('');
       onConversationUpdate?.();
@@ -125,7 +126,7 @@ export function ConversationList({
   const handleRemoveTag = async (convId: string, tag: string) => {
     try {
       await api(`/api/conversations/${convId}/tags/${encodeURIComponent(tag)}`, {
-        method: 'DELETE'
+        method: 'DELETE',
       });
       onConversationUpdate?.();
     } catch (err) {
@@ -241,30 +242,36 @@ export function ConversationList({
               <div
                 key={conv.id}
                 className={cn(
-                  "relative rounded-lg lg:rounded-xl transition-all duration-200 group",
+                  'relative rounded-lg lg:rounded-xl transition-all duration-200 group',
                   selectedConversationId === conv.id
-                    ? "bg-primary/10 ring-2 ring-primary/30"
-                    : "hover:bg-muted/50"
+                    ? 'bg-primary/10 ring-2 ring-primary/30'
+                    : 'hover:bg-muted/50',
                 )}
               >
                 <Button
                   variant="ghost"
                   className={cn(
-                    "w-full justify-start gap-2 lg:gap-3 h-auto py-2 lg:py-3 px-2 lg:px-3 text-left",
-                    conv.isPinned && "border-l-4 border-l-primary/60"
+                    'w-full justify-start gap-2 lg:gap-3 h-auto py-2 lg:py-3 px-2 lg:px-3 text-left',
+                    conv.isPinned && 'border-l-4 border-l-primary/60',
                   )}
                   onClick={() => onSelectConversation(conv)}
                 >
                   {/* 头像 */}
                   <div className="relative flex-shrink-0">
-                    <div className={cn(
-                      "w-10 h-10 lg:w-12 lg:h-12 rounded-full flex items-center justify-center font-medium text-sm lg:text-base shadow-sm",
-                      conv.peerType === 'group'
-                        ? "bg-gradient-to-br from-blue-400 to-blue-600 text-white"
-                        : "bg-gradient-to-br from-green-400 to-green-600 text-white"
-                    )}>
+                    <div
+                      className={cn(
+                        'w-10 h-10 lg:w-12 lg:h-12 rounded-full flex items-center justify-center font-medium text-sm lg:text-base shadow-sm',
+                        conv.peerType === 'group'
+                          ? 'bg-gradient-to-br from-blue-400 to-blue-600 text-white'
+                          : 'bg-gradient-to-br from-green-400 to-green-600 text-white',
+                      )}
+                    >
                       {conv.avatar ? (
-                        <img src={conv.avatar} alt={conv.peerName} className="w-full h-full rounded-full object-cover" />
+                        <img
+                          src={conv.avatar}
+                          alt={conv.peerName}
+                          className="w-full h-full rounded-full object-cover"
+                        />
                       ) : (
                         <span>{conv.peerName.charAt(0).toUpperCase()}</span>
                       )}
@@ -292,12 +299,15 @@ export function ConversationList({
                       </span>
                     </div>
                     <div className="flex items-center gap-1 lg:gap-2">
-                      <Badge variant="outline" className={cn(
-                        "text-[10px] lg:text-xs px-1 lg:px-1.5 py-0 h-3.5 lg:h-4",
-                        conv.peerType === 'group'
-                          ? "border-blue-300 text-blue-600 dark:border-blue-600 dark:text-blue-400"
-                          : "border-green-300 text-green-600 dark:border-green-600 dark:text-green-400"
-                      )}>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-[10px] lg:text-xs px-1 lg:px-1.5 py-0 h-3.5 lg:h-4',
+                          conv.peerType === 'group'
+                            ? 'border-blue-300 text-blue-600 dark:border-blue-600 dark:text-blue-400'
+                            : 'border-green-300 text-green-600 dark:border-green-600 dark:text-green-400',
+                        )}
+                      >
                         {conv.peerType === 'group' ? '👥 群' : '👤 私'}
                       </Badge>
                       <p className="text-[10px] lg:text-xs text-black truncate flex-1">
@@ -309,12 +319,19 @@ export function ConversationList({
                     {(conv.tags || []).length > 0 && (
                       <div className="flex gap-1 mt-1 lg:mt-1.5 flex-wrap">
                         {(conv.tags || []).slice(0, 3).map((tag) => (
-                          <Badge key={tag} variant="secondary" className="text-[10px] lg:text-xs px-1 lg:px-1.5 py-0 h-3.5 lg:h-4">
+                          <Badge
+                            key={tag}
+                            variant="secondary"
+                            className="text-[10px] lg:text-xs px-1 lg:px-1.5 py-0 h-3.5 lg:h-4"
+                          >
                             {tag}
                           </Badge>
                         ))}
                         {(conv.tags || []).length > 3 && (
-                          <Badge variant="secondary" className="text-[10px] lg:text-xs px-1 lg:px-1.5 py-0 h-3.5 lg:h-4">
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] lg:text-xs px-1 lg:px-1.5 py-0 h-3.5 lg:h-4"
+                          >
                             +{(conv.tags || []).length - 3}
                           </Badge>
                         )}
@@ -331,7 +348,9 @@ export function ConversationList({
 
                   {/* 置顶标记 */}
                   {conv.isPinned && (
-                    <span className="absolute top-1.5 lg:top-2 right-1.5 lg:right-2 text-[10px] lg:text-xs opacity-60">📌</span>
+                    <span className="absolute top-1.5 lg:top-2 right-1.5 lg:right-2 text-[10px] lg:text-xs opacity-60">
+                      📌
+                    </span>
                   )}
                 </Button>
 
@@ -351,7 +370,10 @@ export function ConversationList({
 
                 {/* 标签编辑面板 */}
                 {editingTagsFor === conv.id && (
-                  <Card className="absolute z-10 top-full left-0 right-0 mt-1 p-3 shadow-lg" onClick={(e) => e.stopPropagation()}>
+                  <Card
+                    className="absolute z-10 top-full left-0 right-0 mt-1 p-3 shadow-lg"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-medium">🏷️ 管理标签</span>
                       <Button
@@ -380,10 +402,7 @@ export function ConversationList({
                         <span className="text-xs text-black">暂无标签</span>
                       )}
                     </div>
-                    <form
-                      className="flex gap-2"
-                      onSubmit={(e) => handleAddTag(e, conv.id)}
-                    >
+                    <form className="flex gap-2" onSubmit={(e) => handleAddTag(e, conv.id)}>
                       <Input
                         type="text"
                         value={newTagInput}

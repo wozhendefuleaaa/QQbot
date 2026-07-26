@@ -1,21 +1,23 @@
 import { BotAccount } from '../../types.js';
+import { nextMsgSeq } from '../../core/qqbot/msg-seq.js';
 import { addPlatformLog } from '../../core/store.js';
 import { qqAuthPrefix, qqGatewayApiBase, qqMessageApiTemplate } from '../../core/store.js';
 
 // QQ消息类型常量
 export const QQ_MSG_TYPE = {
-  TEXT: 0,           // 文本消息
-  MARKDOWN: 2,       // Markdown消息
-  ARK: 3,            // Ark消息
-  EMBED: 4,          // Embed消息
-  KEYBOARD: 5,       // 键盘消息
-  MEDIA: 7,          // 富媒体消息（图片等）
+  TEXT: 0, // 文本消息
+  MARKDOWN: 2, // Markdown消息
+  ARK: 3, // Ark消息
+  EMBED: 4, // Embed消息
+  KEYBOARD: 5, // 键盘消息
+  MEDIA: 7, // 富媒体消息（图片等）
 } as const;
 
 // Markdown消息结构
 export interface QQMarkdownPayload {
-  custom_template_id?: string;  // 自定义模板ID
-  params?: Array<{              // 模板参数
+  custom_template_id?: string; // 自定义模板ID
+  params?: Array<{
+    // 模板参数
     key: string;
     values: string[];
   }>;
@@ -23,11 +25,13 @@ export interface QQMarkdownPayload {
 
 // Ark消息结构
 export interface QQArkPayload {
-  template_id: string;          // 模板ID
-  kv?: Array<{                  // 键值对
+  template_id: string; // 模板ID
+  kv?: Array<{
+    // 键值对
     key: string;
     value?: string;
-    obj?: Array<{               // 对象数组
+    obj?: Array<{
+      // 对象数组
       obj_kv: Array<{
         key: string;
         value: string;
@@ -38,12 +42,14 @@ export interface QQArkPayload {
 
 // Embed消息结构
 export interface QQEmbedPayload {
-  title?: string;               // 标题
-  prompt?: string;              // 提示
-  thumbnail?: {                 // 缩略图
+  title?: string; // 标题
+  prompt?: string; // 提示
+  thumbnail?: {
+    // 缩略图
     url: string;
   };
-  fields?: Array<{              // 字段
+  fields?: Array<{
+    // 字段
     name: string;
   }>;
 }
@@ -143,10 +149,10 @@ const sendRateLimiter = {
   },
 
   clear() {
-    this.queue.forEach(item => item.reject(new Error('Rate limiter cleared')));
+    this.queue.forEach((item) => item.reject(new Error('Rate limiter cleared')));
     this.queue = [];
     this.processing = false;
-  }
+  },
 };
 
 // msg_id 过期时间检测（QQ平台 msg_id 有效期约 5 分钟）
@@ -184,15 +190,15 @@ export async function trySendToQQ(
   targetId: string,
   text: string,
   msgId?: string,
-  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user'
-): Promise<{ mode: 'platform' }> {
+  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user',
+): Promise<{ mode: 'platform'; id: string | null; timestamp: number | null }> {
   // 等待发送槽位
   await sendRateLimiter.waitForSlot();
 
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
   let path: string;
-  
+
   switch (targetType) {
     case 'group':
       path = `/v2/groups/${encodeURIComponent(targetId)}/messages`;
@@ -206,7 +212,7 @@ export async function trySendToQQ(
     default:
       path = `/v2/users/${encodeURIComponent(targetId)}/messages`;
   }
-  
+
   const url = `${baseApi}${path}`;
 
   // 检查 msg_id 是否有效（未过期）
@@ -216,10 +222,12 @@ export async function trySendToQQ(
   }
 
   const payloadCandidates: Record<string, unknown>[] = [];
+  // msg_seq 必须是「同一 msg_id 下」的递增序号。旧实现用随机数，
+  // 违反官方 (msg_id, msg_seq) 唯一键语义，多条回复会被平台丢弃。
   const basePayload: Record<string, unknown> = {
     msg_type: 0,
-    msg_seq: Math.floor(Math.random() * 900000) + 100000,
-    content: text
+    ...(useMsgId ? { msg_seq: nextMsgSeq(msgId) } : {}),
+    content: text,
   };
 
   // 只有有效的 msg_id 才用于回复
@@ -244,17 +252,22 @@ export async function trySendToQQ(
         headers: {
           Authorization: `${qqAuthPrefix} ${token}`,
           'X-Union-Appid': account.appId,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
 
       if (res.ok) {
+        // 响应体带平台消息 ID，撤回和引用都要用它 —— 旧实现直接丢弃了
+        const body = (await res.json().catch(() => null)) as {
+          id?: string;
+          timestamp?: number;
+        } | null;
         addPlatformLog(
           'INFO',
-          `消息已投递到 QQ 平台: target=${targetId} type=${targetType}${useMsgId && msgId ? ` reply_msg_id=${msgId}` : ''}（账号：${account.name}，payload#${i + 1}）`
+          `消息已投递到 QQ 平台: target=${targetId} type=${targetType}${useMsgId && msgId ? ` reply_msg_id=${msgId}` : ''} msg=${body?.id || '-'}（账号：${account.name}，payload#${i + 1}）`,
         );
-        return { mode: 'platform' };
+        return { mode: 'platform', id: body?.id ?? null, timestamp: body?.timestamp ?? null };
       }
 
       const detail = await res.text().catch(() => '');
@@ -312,12 +325,12 @@ export async function recallMessage(
   account: BotAccount,
   targetId: string,
   messageId: string,
-  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user',
 ): Promise<{ success: boolean }> {
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
   let path: string;
-  
+
   switch (targetType) {
     case 'group':
       path = `/v2/groups/${encodeURIComponent(targetId)}/messages/${encodeURIComponent(messageId)}`;
@@ -331,7 +344,7 @@ export async function recallMessage(
     default:
       path = `/v2/users/${encodeURIComponent(targetId)}/messages/${encodeURIComponent(messageId)}`;
   }
-  
+
   const url = `${baseApi}${path}`;
 
   try {
@@ -339,12 +352,15 @@ export async function recallMessage(
       method: 'DELETE',
       headers: {
         Authorization: `${qqAuthPrefix} ${token}`,
-        'X-Union-Appid': account.appId
-      }
+        'X-Union-Appid': account.appId,
+      },
     });
 
     if (res.ok) {
-      addPlatformLog('INFO', `消息撤回成功: target=${targetId} type=${targetType} msg=${messageId}`);
+      addPlatformLog(
+        'INFO',
+        `消息撤回成功: target=${targetId} type=${targetType} msg=${messageId}`,
+      );
       return { success: true };
     }
 
@@ -367,13 +383,14 @@ export async function uploadImage(
   targetId: string,
   fileBuffer: Buffer,
   fileName: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<{ success: boolean; fileInfo?: string }> {
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
-  const path = targetType === 'group'
-    ? `/v2/groups/${encodeURIComponent(targetId)}/files`
-    : `/v2/users/${encodeURIComponent(targetId)}/files`;
+  const path =
+    targetType === 'group'
+      ? `/v2/groups/${encodeURIComponent(targetId)}/files`
+      : `/v2/users/${encodeURIComponent(targetId)}/files`;
   const url = `${baseApi}${path}`;
 
   try {
@@ -405,7 +422,7 @@ export async function uploadImage(
     });
 
     if (res.ok) {
-      const data = await res.json() as { file_info?: string };
+      const data = (await res.json()) as { file_info?: string };
       addPlatformLog('INFO', `图片上传成功: target=${targetId} file=${fileName}`);
       return { success: true, fileInfo: data.file_info };
     }
@@ -428,16 +445,17 @@ export async function sendImageMessage(
   account: BotAccount,
   targetId: string,
   fileInfo: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<{ success: boolean }> {
   // 等待发送槽位
   await sendRateLimiter.waitForSlot();
 
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
-  const path = targetType === 'group'
-    ? `/v2/groups/${encodeURIComponent(targetId)}/messages`
-    : `/v2/users/${encodeURIComponent(targetId)}/messages`;
+  const path =
+    targetType === 'group'
+      ? `/v2/groups/${encodeURIComponent(targetId)}/messages`
+      : `/v2/users/${encodeURIComponent(targetId)}/messages`;
   const url = `${baseApi}${path}`;
 
   try {
@@ -484,7 +502,7 @@ export async function sendMarkdownMessage(
   targetId: string,
   markdown: QQMarkdownPayload,
   msgId?: string,
-  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user',
 ): Promise<{ success: boolean }> {
   // 等待发送槽位
   await sendRateLimiter.waitForSlot();
@@ -492,7 +510,7 @@ export async function sendMarkdownMessage(
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
   let path: string;
-  
+
   switch (targetType) {
     case 'group':
       path = `/v2/groups/${encodeURIComponent(targetId)}/messages`;
@@ -557,7 +575,7 @@ export async function sendArkMessage(
   targetId: string,
   ark: QQArkPayload,
   msgId?: string,
-  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user',
 ): Promise<{ success: boolean }> {
   // 等待发送槽位
   await sendRateLimiter.waitForSlot();
@@ -565,7 +583,7 @@ export async function sendArkMessage(
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
   let path: string;
-  
+
   switch (targetType) {
     case 'group':
       path = `/v2/groups/${encodeURIComponent(targetId)}/messages`;
@@ -630,7 +648,7 @@ export async function sendEmbedMessage(
   targetId: string,
   embed: QQEmbedPayload,
   msgId?: string,
-  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user',
 ): Promise<{ success: boolean }> {
   // 等待发送槽位
   await sendRateLimiter.waitForSlot();
@@ -638,7 +656,7 @@ export async function sendEmbedMessage(
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
   let path: string;
-  
+
   switch (targetType) {
     case 'group':
       path = `/v2/groups/${encodeURIComponent(targetId)}/messages`;
@@ -704,7 +722,7 @@ export async function sendKeyboardMessage(
   keyboard: QQKeyboardPayload,
   content?: string,
   msgId?: string,
-  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user',
 ): Promise<{ success: boolean }> {
   // 等待发送槽位
   await sendRateLimiter.waitForSlot();
@@ -712,7 +730,7 @@ export async function sendKeyboardMessage(
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
   let path: string;
-  
+
   switch (targetType) {
     case 'group':
       path = `/v2/groups/${encodeURIComponent(targetId)}/messages`;
@@ -779,7 +797,7 @@ export async function sendMixedMessage(
   account: BotAccount,
   targetId: string,
   payload: QQMessagePayload,
-  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user',
 ): Promise<{ success: boolean }> {
   // 等待发送槽位
   await sendRateLimiter.waitForSlot();
@@ -787,7 +805,7 @@ export async function sendMixedMessage(
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
   let path: string;
-  
+
   switch (targetType) {
     case 'group':
       path = `/v2/groups/${encodeURIComponent(targetId)}/messages`;

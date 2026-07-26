@@ -31,7 +31,9 @@ export function LogsPanel({ logs, logType, onChangeType, onRefresh }: Props) {
               <option value="openapi">OpenAPI</option>
               <option value="config">配置</option>
             </select>
-            <Button variant="outline" onClick={onRefresh}>刷新日志</Button>
+            <Button variant="outline" onClick={onRefresh}>
+              刷新日志
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -44,15 +46,20 @@ export function LogsPanel({ logs, logType, onChangeType, onRefresh }: Props) {
                   <div
                     key={log.id}
                     className={`flex gap-2 ${
-                      log.level === 'ERROR' ? 'text-destructive' :
-                      log.level === 'WARN' ? 'text-yellow-600' :
-                      log.level === 'INFO' ? 'text-primary' : 'text-black'
+                      log.level === 'ERROR'
+                        ? 'text-destructive'
+                        : log.level === 'WARN'
+                          ? 'text-yellow-600'
+                          : log.level === 'INFO'
+                            ? 'text-primary'
+                            : 'text-black'
                     }`}
                   >
                     <span className="font-semibold">[{log.level}]</span>
                     <span className="text-black">{fmtTime(log.createdAt)}</span>
                     <span>
-                      <span className="text-secondary-foreground">[{log.category}]</span> {log.message}
+                      <span className="text-secondary-foreground">[{log.category}]</span>{' '}
+                      {log.message}
                     </span>
                   </div>
                 ))}

@@ -4,21 +4,21 @@ import { qqAuthPrefix, qqGatewayApiBase } from '../../core/store.js';
 
 // 频道类型常量
 export const CHANNEL_TYPE = {
-  TEXT: 0,           // 文字子频道
-  VOICE: 2,          // 语音子频道
-  STAGE: 3,          // 舞台子频道
-  CATEGORY: 4,       // 分类频道
-  FORUM: 5,          // 论坛子频道
-  LIVE: 10,          // 直播子频道
-  APPLICATION: 11,   // 应用子频道
-  GAME: 12,          // 游戏子频道
+  TEXT: 0, // 文字子频道
+  VOICE: 2, // 语音子频道
+  STAGE: 3, // 舞台子频道
+  CATEGORY: 4, // 分类频道
+  FORUM: 5, // 论坛子频道
+  LIVE: 10, // 直播子频道
+  APPLICATION: 11, // 应用子频道
+  GAME: 12, // 游戏子频道
 } as const;
 
 // 子频道权限常量
 export const CHANNEL_PERMISSION = {
-  VIEW: 1,           // 查看权限
-  SEND_MESSAGE: 2,   // 发送消息权限
-  MANAGE: 4,         // 管理权限
+  VIEW: 1, // 查看权限
+  SEND_MESSAGE: 2, // 发送消息权限
+  MANAGE: 4, // 管理权限
 } as const;
 
 // 用户信息接口
@@ -98,10 +98,7 @@ export interface UpdateChannelRequest {
  * 获取用户详情
  * QQ 官方 API: GET /v2/users/{openid}/me
  */
-export async function getUserInfo(
-  account: BotAccount,
-  openid: string
-): Promise<QQUserInfo> {
+export async function getUserInfo(account: BotAccount, openid: string): Promise<QQUserInfo> {
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
   const url = `${baseApi}/v2/users/${encodeURIComponent(openid)}/me`;
@@ -112,12 +109,12 @@ export async function getUserInfo(
       headers: {
         Authorization: `${qqAuthPrefix} ${token}`,
         'X-Union-Appid': account.appId,
-        'Content-Type': 'application/json'
-      }
+        'Content-Type': 'application/json',
+      },
     });
 
     if (res.ok) {
-      const data = await res.json() as QQUserInfo;
+      const data = (await res.json()) as QQUserInfo;
       addPlatformLog('INFO', `获取用户详情成功: openid=${openid}`);
       return data;
     }
@@ -136,10 +133,7 @@ export async function getUserInfo(
  * 获取用户频道列表
  * QQ 官方 API: GET /v2/users/{openid}/guilds
  */
-export async function getUserGuilds(
-  account: BotAccount,
-  openid: string
-): Promise<QQGuildInfo[]> {
+export async function getUserGuilds(account: BotAccount, openid: string): Promise<QQGuildInfo[]> {
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
   const url = `${baseApi}/v2/users/${encodeURIComponent(openid)}/guilds`;
@@ -150,12 +144,12 @@ export async function getUserGuilds(
       headers: {
         Authorization: `${qqAuthPrefix} ${token}`,
         'X-Union-Appid': account.appId,
-        'Content-Type': 'application/json'
-      }
+        'Content-Type': 'application/json',
+      },
     });
 
     if (res.ok) {
-      const data = await res.json() as QQGuildInfo[];
+      const data = (await res.json()) as QQGuildInfo[];
       addPlatformLog('INFO', `获取用户频道列表成功: openid=${openid}, count=${data.length}`);
       return data;
     }
@@ -174,10 +168,7 @@ export async function getUserGuilds(
  * 获取频道详情
  * QQ 官方 API: GET /v2/guilds/{guild_id}
  */
-export async function getGuildInfo(
-  account: BotAccount,
-  guildId: string
-): Promise<QQGuildInfo> {
+export async function getGuildInfo(account: BotAccount, guildId: string): Promise<QQGuildInfo> {
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
   const url = `${baseApi}/v2/guilds/${encodeURIComponent(guildId)}`;
@@ -188,12 +179,12 @@ export async function getGuildInfo(
       headers: {
         Authorization: `${qqAuthPrefix} ${token}`,
         'X-Union-Appid': account.appId,
-        'Content-Type': 'application/json'
-      }
+        'Content-Type': 'application/json',
+      },
     });
 
     if (res.ok) {
-      const data = await res.json() as QQGuildInfo;
+      const data = (await res.json()) as QQGuildInfo;
       addPlatformLog('INFO', `获取频道详情成功: guild_id=${guildId}`);
       return data;
     }
@@ -212,10 +203,7 @@ export async function getGuildInfo(
  * 获取子频道列表
  * QQ 官方 API: GET /v2/guilds/{guild_id}/channels
  */
-export async function getChannels(
-  account: BotAccount,
-  guildId: string
-): Promise<QQChannelInfo[]> {
+export async function getChannels(account: BotAccount, guildId: string): Promise<QQChannelInfo[]> {
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
   const url = `${baseApi}/v2/guilds/${encodeURIComponent(guildId)}/channels`;
@@ -226,12 +214,12 @@ export async function getChannels(
       headers: {
         Authorization: `${qqAuthPrefix} ${token}`,
         'X-Union-Appid': account.appId,
-        'Content-Type': 'application/json'
-      }
+        'Content-Type': 'application/json',
+      },
     });
 
     if (res.ok) {
-      const data = await res.json() as QQChannelInfo[];
+      const data = (await res.json()) as QQChannelInfo[];
       addPlatformLog('INFO', `获取子频道列表成功: guild_id=${guildId}, count=${data.length}`);
       return data;
     }
@@ -252,7 +240,7 @@ export async function getChannels(
  */
 export async function getChannelInfo(
   account: BotAccount,
-  channelId: string
+  channelId: string,
 ): Promise<QQChannelInfo> {
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
@@ -264,12 +252,12 @@ export async function getChannelInfo(
       headers: {
         Authorization: `${qqAuthPrefix} ${token}`,
         'X-Union-Appid': account.appId,
-        'Content-Type': 'application/json'
-      }
+        'Content-Type': 'application/json',
+      },
     });
 
     if (res.ok) {
-      const data = await res.json() as QQChannelInfo;
+      const data = (await res.json()) as QQChannelInfo;
       addPlatformLog('INFO', `获取子频道详情成功: channel_id=${channelId}`);
       return data;
     }
@@ -291,7 +279,7 @@ export async function getChannelInfo(
 export async function createChannel(
   account: BotAccount,
   guildId: string,
-  channel: CreateChannelRequest
+  channel: CreateChannelRequest,
 ): Promise<QQChannelInfo> {
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
@@ -303,13 +291,13 @@ export async function createChannel(
       headers: {
         Authorization: `${qqAuthPrefix} ${token}`,
         'X-Union-Appid': account.appId,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
-      body: JSON.stringify(channel)
+      body: JSON.stringify(channel),
     });
 
     if (res.ok) {
-      const data = await res.json() as QQChannelInfo;
+      const data = (await res.json()) as QQChannelInfo;
       addPlatformLog('INFO', `创建子频道成功: guild_id=${guildId}, channel_id=${data.id}`);
       return data;
     }
@@ -331,7 +319,7 @@ export async function createChannel(
 export async function updateChannel(
   account: BotAccount,
   channelId: string,
-  channel: UpdateChannelRequest
+  channel: UpdateChannelRequest,
 ): Promise<QQChannelInfo> {
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
@@ -343,13 +331,13 @@ export async function updateChannel(
       headers: {
         Authorization: `${qqAuthPrefix} ${token}`,
         'X-Union-Appid': account.appId,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
-      body: JSON.stringify(channel)
+      body: JSON.stringify(channel),
     });
 
     if (res.ok) {
-      const data = await res.json() as QQChannelInfo;
+      const data = (await res.json()) as QQChannelInfo;
       addPlatformLog('INFO', `修改子频道成功: channel_id=${channelId}`);
       return data;
     }
@@ -368,10 +356,7 @@ export async function updateChannel(
  * 删除子频道
  * QQ 官方 API: DELETE /v2/channels/{channel_id}
  */
-export async function deleteChannel(
-  account: BotAccount,
-  channelId: string
-): Promise<boolean> {
+export async function deleteChannel(account: BotAccount, channelId: string): Promise<boolean> {
   const token = await (await import('../../core/store.js')).fetchAppAccessToken(account);
   const baseApi = qqGatewayApiBase.replace(/\/$/, '');
   const url = `${baseApi}/v2/channels/${encodeURIComponent(channelId)}`;
@@ -382,8 +367,8 @@ export async function deleteChannel(
       headers: {
         Authorization: `${qqAuthPrefix} ${token}`,
         'X-Union-Appid': account.appId,
-        'Content-Type': 'application/json'
-      }
+        'Content-Type': 'application/json',
+      },
     });
 
     if (res.ok) {

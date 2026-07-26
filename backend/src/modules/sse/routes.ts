@@ -1,5 +1,11 @@
 import { Router, Request, Response, Application } from 'express';
-import { messages, conversations, platformStatus, platformLogs, systemLogs } from '../../core/store.js';
+import {
+  messages,
+  conversations,
+  platformStatus,
+  platformLogs,
+  systemLogs,
+} from '../../core/store.js';
 
 const router = Router();
 
@@ -9,7 +15,7 @@ const sseClients: Set<Response> = new Set();
 // 广播事件给所有客户端
 export function broadcastEvent(event: string, data: unknown) {
   const message = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-  sseClients.forEach(client => {
+  sseClients.forEach((client) => {
     try {
       client.write(message);
     } catch {
@@ -35,7 +41,10 @@ export function broadcastPlatformLog(log: any) {
 
 // 广播客户端连接数
 export function broadcastConnectionCount() {
-  broadcastEvent('connection_count', { count: sseClients.size, timestamp: new Date().toISOString() });
+  broadcastEvent('connection_count', {
+    count: sseClients.size,
+    timestamp: new Date().toISOString(),
+  });
 }
 
 export function broadcastAccountUpdate(accountId: string) {
@@ -61,15 +70,15 @@ router.get('/events', (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no'); // 禁用 nginx 缓冲
-  
+
   // 发送初始连接确认
   res.write('event: connected\ndata: {"status":"ok"}\n\n');
-  
+
   // 添加到客户端列表
   sseClients.add(res);
   console.log(`[sse] 客户端连接，当前连接数: ${sseClients.size}`);
   broadcastConnectionCount();
-  
+
   // 心跳保活
   const heartbeat = setInterval(() => {
     try {
@@ -79,7 +88,7 @@ router.get('/events', (req: Request, res: Response) => {
       sseClients.delete(res);
     }
   }, 30000);
-  
+
   // 客户端断开时清理
   req.on('close', () => {
     clearInterval(heartbeat);

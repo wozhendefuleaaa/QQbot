@@ -1,9 +1,9 @@
 /**
  * QQ 机器人 SDK 适配层
- * 
+ *
  * 将新的 @/core/qqbot SDK 与现有项目代码桥接，
  * 提供向后兼容的函数签名和自动错误处理。
- * 
+ *
  * 目标：逐步替换 gateway-core.ts / gateway-message.ts / gateway-utils.ts
  */
 
@@ -70,19 +70,19 @@ export function credentialsFromAccount(account: {
 
 /**
  * 为现有的 fetchAppAccessToken 风格提供兼容包装
- * 
+ *
  * 返回 token 字符串，与旧接口兼容
  */
 export async function getAccessToken(
   account: { appId: string; appSecret: string },
-  forceRefresh = false
+  forceRefresh = false,
 ): Promise<string> {
   return fetchAccessToken(credentialsFromAccount(account), forceRefresh);
 }
 
 /**
  * 统一消息发送 (兼容现有 unified-sender.ts)
- * 
+ *
  * @returns { mode: 'qq_official', messageId: string | null }
  */
 export async function sendUnifiedText(
@@ -90,13 +90,13 @@ export async function sendUnifiedText(
   targetId: string,
   text: string,
   msgId?: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<{ mode: 'qq_official'; messageId: string | null }> {
   const creds = credentialsFromAccount(account);
 
   try {
     const result = await withAuthRetry(creds, async () =>
-      sendMessageWithFallback(creds, targetId, targetType, text, msgId)
+      sendMessageWithFallback(creds, targetId, targetType, text, msgId),
     );
     return { mode: 'qq_official', messageId: result.id };
   } catch (error: any) {
@@ -111,7 +111,7 @@ export async function sendUnifiedMedia(
   account: { appId: string; appSecret: string },
   targetId: string,
   fileInfo: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<{ success: boolean }> {
   const creds = credentialsFromAccount(account);
 
@@ -132,7 +132,7 @@ export async function uploadAndSendImage(
   targetId: string,
   fileBuffer: Buffer,
   fileName: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<{ success: boolean; fileInfo?: string }> {
   const creds = credentialsFromAccount(account);
 
@@ -153,7 +153,7 @@ export async function recallUnified(
   account: { appId: string; appSecret: string },
   targetId: string,
   messageId: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<{ success: boolean }> {
   const creds = credentialsFromAccount(account);
 
@@ -169,7 +169,7 @@ export async function recallUnified(
 
 /**
  * 创建已配置的 GatewayClient 实例
- * 
+ *
  * @param account 机器人账号
  * @param intents 事件订阅位掩码
  * @param callbacks 事件回调
@@ -177,7 +177,7 @@ export async function recallUnified(
 export function createGatewayClient(
   account: { appId: string; appSecret: string },
   intents?: number,
-  callbacks?: GatewayCallbacks
+  callbacks?: GatewayCallbacks,
 ): GatewayClient {
   return new GatewayClient(credentialsFromAccount(account), {
     intents,

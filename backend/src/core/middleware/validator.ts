@@ -122,7 +122,7 @@ export function validateQuery(schema: ValidationSchema) {
 
     for (const [fieldName, rule] of Object.entries(schema)) {
       let value: unknown = query[fieldName];
-      
+
       // 类型转换
       if (rule.type === 'number' && typeof value === 'string') {
         const num = Number(value);
@@ -158,7 +158,7 @@ export function validateParams(schema: ValidationSchema) {
 
     for (const [fieldName, rule] of Object.entries(schema)) {
       let value: unknown = params[fieldName];
-      
+
       // 类型转换
       if (rule.type === 'number' && typeof value === 'string') {
         const num = Number(value);
@@ -190,44 +190,44 @@ export const commonRules = {
     type: 'string' as const,
     minLength: 1,
     maxLength: 100,
-    pattern: /^[a-zA-Z0-9_-]+$/
+    pattern: /^[a-zA-Z0-9_-]+$/,
   },
   accountId: {
     required: true,
     type: 'string' as const,
     minLength: 1,
-    maxLength: 100
+    maxLength: 100,
   },
   text: {
     type: 'string' as const,
-    maxLength: 5000
+    maxLength: 5000,
   },
   name: {
     required: true,
     type: 'string' as const,
     minLength: 1,
-    maxLength: 100
+    maxLength: 100,
   },
   appId: {
     required: true,
     type: 'string' as const,
     minLength: 1,
-    maxLength: 100
+    maxLength: 100,
   },
   appSecret: {
     required: true,
     type: 'string' as const,
     minLength: 10,
-    maxLength: 200
+    maxLength: 200,
   },
   targetType: {
     required: true,
     type: 'string' as const,
-    enum: ['user', 'group'] as string[]
+    enum: ['user', 'group'] as string[],
   },
   limit: {
     type: 'number' as const,
     min: 1,
-    max: 100
-  }
+    max: 100,
+  },
 };

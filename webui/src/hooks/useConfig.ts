@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AppConfig } from '../types';
-import { api } from '../services/api';
+import { api, hasAuthToken } from '../services/api';
 
 export function useConfig() {
   const queryClient = useQueryClient();
@@ -8,6 +8,7 @@ export function useConfig() {
   const { data: configData } = useQuery({
     queryKey: ['config'],
     queryFn: () => api<AppConfig>('/api/config'),
+    enabled: hasAuthToken(),
   });
 
   const saveConfigMutation = useMutation({

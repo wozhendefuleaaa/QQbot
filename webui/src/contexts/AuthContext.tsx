@@ -7,7 +7,9 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   requirePasswordChange: boolean;
-  login: (credentials: LoginRequest) => Promise<{ success: boolean; message: string; requirePasswordChange?: boolean }>;
+  login: (
+    credentials: LoginRequest,
+  ) => Promise<{ success: boolean; message: string; requirePasswordChange?: boolean }>;
   logout: () => void;
   checkAuth: () => Promise<void>;
   clearRequirePasswordChange: () => void;
@@ -77,7 +79,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
   }, []);
 
-  const login = async (credentials: LoginRequest): Promise<{ success: boolean; message: string; requirePasswordChange?: boolean }> => {
+  const login = async (
+    credentials: LoginRequest,
+  ): Promise<{ success: boolean; message: string; requirePasswordChange?: boolean }> => {
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',

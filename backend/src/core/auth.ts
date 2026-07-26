@@ -33,7 +33,7 @@ export function getJwtSecretStatus(): { isDefault: boolean; warning?: string } {
   if (isUsingDefaultJwtSecret()) {
     return {
       isDefault: true,
-      warning: '警告: 正在使用默认JWT密钥，生产环境请设置环境变量 JWT_SECRET'
+      warning: '警告: 正在使用默认JWT密钥，生产环境请设置环境变量 JWT_SECRET',
     };
   }
   return { isDefault: false };
@@ -85,13 +85,13 @@ export async function saveUsersToDisk(): Promise<void> {
 export async function initializeDefaultAdmin() {
   // 先从磁盘加载用户数据
   await loadUsersFromDisk();
-  
-  const adminExists = users.find(u => u.username === 'admin');
+
+  const adminExists = users.find((u) => u.username === 'admin');
   if (!adminExists) {
     // 使用环境变量 ADMIN_PASSWORD 或默认密码 admin123
     // 首次登录后需要强制修改密码
     const password = DEFAULT_ADMIN_PASSWORD;
-    
+
     const passwordHash = await hashPassword(password);
     const admin: UserWithPassword = {
       id: id('user'),
@@ -100,11 +100,11 @@ export async function initializeDefaultAdmin() {
       passwordHash,
       createdAt: nowIso(),
       lastLoginAt: null,
-      requirePasswordChange: true  // 标记需要修改密码
+      requirePasswordChange: true, // 标记需要修改密码
     };
     users.push(admin);
     await saveUsersToDisk();
-    
+
     console.log('\n' + '='.repeat(60));
     console.log('[AUTH] 已创建默认管理员账户');
     console.log('[AUTH] 用户名: admin');
@@ -115,7 +115,7 @@ export async function initializeDefaultAdmin() {
     }
     console.log('='.repeat(60) + '\n');
   }
-  
+
   // 重复的 JWT 安全检查已在 ensureJwtSecretSafety 中处理
 }
 
@@ -130,10 +130,10 @@ export function isUsingDefaultPassword(password: string): boolean {
  * 清除用户的密码修改标记
  */
 export function clearRequirePasswordChange(userId: string): void {
-  const user = users.find(u => u.id === userId);
+  const user = users.find((u) => u.id === userId);
   if (user) {
     delete user.requirePasswordChange;
-    saveUsersToDisk().catch(err => console.error('[AUTH] 保存用户数据失败:', err));
+    saveUsersToDisk().catch((err) => console.error('[AUTH] 保存用户数据失败:', err));
   }
 }
 
@@ -171,7 +171,7 @@ export function generateToken(user: User): string {
   const payload: Omit<JwtPayload, 'iat' | 'exp'> = {
     userId: user.id,
     username: user.username,
-    role: user.role
+    role: user.role,
   };
   const expiresIn = getTokenExpiresIn();
   return jwt.sign(payload, JWT_SECRET, { expiresIn });
@@ -195,13 +195,18 @@ export function getTokenExpiresIn(): number {
   const expiresStr = JWT_EXPIRES_IN;
   const unit = expiresStr.slice(-1);
   const value = parseInt(expiresStr.slice(0, -1), 10);
-  
+
   switch (unit) {
-    case 'h': return value * 3600;
-    case 'd': return value * 86400;
-    case 'm': return value * 60;
-    case 's': return value;
-    default: return 86400; // 默认 24 小时
+    case 'h':
+      return value * 3600;
+    case 'd':
+      return value * 86400;
+    case 'm':
+      return value * 60;
+    case 's':
+      return value;
+    default:
+      return 86400; // 默认 24 小时
   }
 }
 
@@ -209,25 +214,29 @@ export function getTokenExpiresIn(): number {
  * 根据用户名查找用户
  */
 export function findUserByUsername(username: string): UserWithPassword | undefined {
-  return users.find(u => u.username === username);
+  return users.find((u) => u.username === username);
 }
 
 /**
  * 根据 ID 查找用户
  */
 export function findUserById(id: string): UserWithPassword | undefined {
-  return users.find(u => u.id === id);
+  return users.find((u) => u.id === id);
 }
 
 /**
  * 创建用户
  */
-export async function createUser(username: string, password: string, role: 'admin' | 'user' = 'user'): Promise<User> {
+export async function createUser(
+  username: string,
+  password: string,
+  role: 'admin' | 'user' = 'user',
+): Promise<User> {
   const existing = findUserByUsername(username);
   if (existing) {
     throw new Error('用户名已存在');
   }
-  
+
   const passwordHash = await hashPassword(password);
   const user: UserWithPassword = {
     id: id('user'),
@@ -235,12 +244,12 @@ export async function createUser(username: string, password: string, role: 'admi
     role,
     passwordHash,
     createdAt: nowIso(),
-    lastLoginAt: null
+    lastLoginAt: null,
   };
-  
+
   users.push(user);
   await saveUsersToDisk(); // 持久化用户数据
-  
+
   const { passwordHash: _, ...userWithoutPassword } = user;
   return userWithoutPassword;
 }
@@ -249,7 +258,7 @@ export async function createUser(username: string, password: string, role: 'admi
  * 更新用户最后登录时间
  */
 export function updateUserLastLogin(userId: string): void {
-  const user = users.find(u => u.id === userId);
+  const user = users.find((u) => u.id === userId);
   if (user) {
     user.lastLoginAt = nowIso();
   }
@@ -259,7 +268,7 @@ export function updateUserLastLogin(userId: string): void {
  * 修改密码
  */
 export async function changePassword(userId: string, newPassword: string): Promise<boolean> {
-  const user = users.find(u => u.id === userId);
+  const user = users.find((u) => u.id === userId);
   if (!user) {
     return false;
   }

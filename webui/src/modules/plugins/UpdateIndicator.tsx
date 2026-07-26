@@ -22,7 +22,7 @@ export function UpdateIndicator({ updates, checking, onCheckUpdates }: UpdateInd
         <RefreshCw className={`h-4 w-4 ${checking ? 'animate-spin' : ''}`} />
         {checking ? '检测中...' : '检测更新'}
       </Button>
-      
+
       {updates.length > 0 && (
         <Badge variant="destructive" className="gap-1 animate-pulse">
           <ArrowUp className="h-3 w-3" />
@@ -39,12 +39,9 @@ type PluginUpdateBadgeProps = {
 
 export function PluginUpdateBadge({ update }: PluginUpdateBadgeProps) {
   if (!update) return null;
-  
+
   return (
-    <Badge 
-      variant="outline" 
-      className="text-orange-500 border-orange-500 gap-1 animate-pulse"
-    >
+    <Badge variant="outline" className="text-orange-500 border-orange-500 gap-1 animate-pulse">
       <ArrowUp className="h-3 w-3" />
       可更新
     </Badge>
@@ -63,9 +60,7 @@ export function PluginUpdateBanner({ update, onUpdate, updating }: PluginUpdateB
       <div className="flex items-center gap-2">
         <ArrowUp className="h-5 w-5 text-orange-500" />
         <div>
-          <p className="text-sm font-medium text-orange-700 dark:text-orange-400">
-            有新版本可用
-          </p>
+          <p className="text-sm font-medium text-orange-700 dark:text-orange-400">有新版本可用</p>
           <p className="text-xs text-orange-600 dark:text-orange-500">
             {update.currentVersion} → {update.latestVersion}
           </p>
@@ -108,7 +103,7 @@ export function UpdateAvailableList({ updates, onUpdate, updatingId }: UpdateAva
       </div>
     );
   }
-  
+
   return (
     <div className="space-y-2">
       {updates.map((update) => (

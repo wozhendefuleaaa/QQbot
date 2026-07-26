@@ -9,6 +9,12 @@ echo "=========================================="
 
 # 创建日志目录
 mkdir -p /app/logs
+touch /app/logs/backend.log
+
+# 把日志同步到 stdout，让 `docker logs` 能看到后端输出。
+# （不用 `node ... | tee` 是因为管道会让 $! 变成 tee 的 PID，进程监控就失效了）
+tail -n 0 -F /app/logs/backend.log &
+LOG_TAIL_PID=$!
 
 # 生产模式
 echo "[模式] 生产环境"
@@ -17,7 +23,8 @@ echo "[模式] 生产环境"
 echo "[启动] 后端服务 (端口 3000)..."
 echo "[启动] 前端界面通过后端同端口提供"
 cd /app
-node backend/dist/index.js > /app/logs/backend.log 2>&1 &
+# 同时写 stdout（docker logs 可见）与日志文件（追加，不再每次重启截断）
+node backend/dist/index.js >> /app/logs/backend.log 2>&1 &
 BACKEND_PID=$!
 echo "后端 PID: $BACKEND_PID"
 
@@ -48,6 +55,7 @@ shutdown() {
     echo ""
     echo "正在停止服务..."
     kill $BACKEND_PID 2>/dev/null || true
+    kill $LOG_TAIL_PID 2>/dev/null || true
     echo "服务已停止"
     exit 0
 }
@@ -71,22 +79,25 @@ while true; do
         fi
         
         RESTART_ATTEMPT=$((RESTART_ATTEMPT + 1))
-        
-        # 指数退避: 2^attempt 秒，封顶 MAX_BACKOFF 秒
-        DELAY=$((2 ** RESTART_ATTEMPT))
+
+        # 指数退避: 2^attempt 秒，封顶 MAX_BACKOFF 秒。
+        # 注意：BusyBox ash（alpine 的 /bin/sh）不支持 ** 幂运算符，必须用循环相乘。
+        DELAY=1
+        I=0
+        while [ $I -lt $RESTART_ATTEMPT ] && [ $DELAY -lt $MAX_BACKOFF ]; do
+            DELAY=$((DELAY * 2))
+            I=$((I + 1))
+        done
         if [ $DELAY -gt $MAX_BACKOFF ]; then
             DELAY=$MAX_BACKOFF
         fi
-        if [ $DELAY -lt 1 ]; then
-            DELAY=1
-        fi
-        
+
         echo "[警告] 后端服务已停止 (第 ${RESTART_ATTEMPT} 次崩溃)，${DELAY}s 后重启..."
         sleep $DELAY
-        
+
         echo "[重启] 正在启动后端服务..."
         cd /app
-        node backend/dist/index.js > /app/logs/backend.log 2>&1 &
+        node backend/dist/index.js >> /app/logs/backend.log 2>&1 &
         BACKEND_PID=$!
         LAST_START_TIME=$(date +%s)
     fi

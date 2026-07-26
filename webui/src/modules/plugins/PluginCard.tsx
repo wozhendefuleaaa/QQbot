@@ -47,7 +47,9 @@ export function PluginCard({
         onClick={onToggleExpand}
       >
         <div className="flex items-center gap-3">
-          <div className={`p-2 rounded-lg ${plugin.enabled ? 'bg-green-500/10' : 'bg-gray-500/10'}`}>
+          <div
+            className={`p-2 rounded-lg ${plugin.enabled ? 'bg-green-500/10' : 'bg-gray-500/10'}`}
+          >
             <Package className={`w-5 h-5 ${plugin.enabled ? 'text-green-500' : 'text-gray-500'}`} />
           </div>
           <div>
@@ -102,9 +104,7 @@ export function PluginCard({
               </Badge>
             )}
             {plugin.priority !== undefined && (
-              <Badge variant="outline">
-                优先级: {plugin.priority}
-              </Badge>
+              <Badge variant="outline">优先级: {plugin.priority}</Badge>
             )}
           </div>
 

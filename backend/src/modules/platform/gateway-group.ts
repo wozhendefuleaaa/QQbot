@@ -8,7 +8,7 @@ import { qqAuthPrefix, qqGatewayApiBase } from '../../core/store.js';
  */
 export async function getGroupMembers(
   account: BotAccount,
-  groupId: string
+  groupId: string,
 ): Promise<{ success: boolean; members?: Array<{ id: string; name: string; avatar?: string }> }> {
   const { fetchAppAccessToken } = await import('../../core/store.js');
   const token = await fetchAppAccessToken(account);
@@ -25,11 +25,16 @@ export async function getGroupMembers(
     });
 
     if (res.ok) {
-      const data = await res.json() as { members?: Array<{ id: string; name: string; avatar?: string }> };
-      addPlatformLog('INFO', `获取群成员列表: group=${groupId}, count=${data.members?.length || 0}`);
+      const data = (await res.json()) as {
+        members?: Array<{ id: string; name: string; avatar?: string }>;
+      };
+      addPlatformLog(
+        'INFO',
+        `获取群成员列表: group=${groupId}, count=${data.members?.length || 0}`,
+      );
       return {
         success: true,
-        members: data.members || []
+        members: data.members || [],
       };
     }
 
@@ -51,7 +56,7 @@ export async function muteGroupMember(
   account: BotAccount,
   groupId: string,
   userId: string,
-  durationSeconds: number
+  durationSeconds: number,
 ): Promise<{ success: boolean }> {
   const { fetchAppAccessToken } = await import('../../core/store.js');
   const token = await fetchAppAccessToken(account);
@@ -67,12 +72,15 @@ export async function muteGroupMember(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        duration: durationSeconds
+        duration: durationSeconds,
       }),
     });
 
     if (res.ok) {
-      addPlatformLog('INFO', `禁言群成员: group=${groupId}, user=${userId}, duration=${durationSeconds}s`);
+      addPlatformLog(
+        'INFO',
+        `禁言群成员: group=${groupId}, user=${userId}, duration=${durationSeconds}s`,
+      );
       return { success: true };
     }
 
@@ -93,7 +101,7 @@ export async function muteGroupMember(
 export async function unmuteGroupMember(
   account: BotAccount,
   groupId: string,
-  userId: string
+  userId: string,
 ): Promise<{ success: boolean }> {
   const { fetchAppAccessToken } = await import('../../core/store.js');
   const token = await fetchAppAccessToken(account);
@@ -131,7 +139,7 @@ export async function unmuteGroupMember(
 export async function kickGroupMember(
   account: BotAccount,
   groupId: string,
-  userId: string
+  userId: string,
 ): Promise<{ success: boolean }> {
   const { fetchAppAccessToken } = await import('../../core/store.js');
   const token = await fetchAppAccessToken(account);

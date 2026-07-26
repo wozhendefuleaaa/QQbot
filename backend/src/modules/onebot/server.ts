@@ -1,10 +1,15 @@
 import type { Server as HttpServer } from 'http';
 import crypto from 'crypto';
 import { WebSocketServer } from 'ws';
-import { accounts, addPlatformLog, nowIso } from '../../core/store.js';
+import { accounts, addPlatformLog, nowIso, saveAccountsToDisk } from '../../core/store.js';
 import { verifyOneBotBearerToken } from './auth.js';
-import { handleOneBotIncomingMessage } from './adapter.js';
-import { addOneBotConnection, getOneBotConnection, removeOneBotConnection, setLastOneBotEventAt } from './state.js';
+import { handleOneBotIncomingMessage, handleOneBotNotice, handleOneBotRequest } from './adapter.js';
+import {
+  addOneBotConnection,
+  getOneBotConnection,
+  removeOneBotConnection,
+  setLastOneBotEventAt,
+} from './state.js';
 import type { OneBotActionRequest, OneBotActionResponse, OneBotWsEnvelope } from './types.js';
 
 let onebotWss: WebSocketServer | null = null;
@@ -21,7 +26,7 @@ export async function callOneBotAction(
   accountId: string,
   action: string,
   params: Record<string, unknown> = {},
-  timeoutMs = 15000
+  timeoutMs = 15000,
 ): Promise<OneBotActionResponse> {
   const connection = getOneBotConnection(accountId);
   if (!connection) {
@@ -49,10 +54,14 @@ export async function callOneBotAction(
 export function initOneBotServer(server: HttpServer) {
   if (onebotWss) return onebotWss;
 
+  // 1MB 上限会在收到 base64 图片事件或较大的 get_msg 响应时直接把连接杀掉。
+  // 默认放到 16MB，可通过 ONEBOT_MAX_PAYLOAD_MB 调整。
+  const maxPayloadMb = Number(process.env.ONEBOT_MAX_PAYLOAD_MB) || 16;
+
   onebotWss = new WebSocketServer({
     server,
     path: '/onebot/v11/ws',
-    maxPayload: 1024 * 1024,
+    maxPayload: maxPayloadMb * 1024 * 1024,
   });
 
   onebotWss.on('connection', (socket, req) => {
@@ -86,7 +95,10 @@ export function initOneBotServer(server: HttpServer) {
     };
 
     addOneBotConnection(connection);
-    addPlatformLog('INFO', `OneBot 连接建立: account=${account.name}, connectionId=${connectionId}`);
+    addPlatformLog(
+      'INFO',
+      `OneBot 连接建立: account=${account.name}, connectionId=${connectionId}`,
+    );
 
     socket.on('message', (payload) => {
       connection.lastSeenAt = nowIso();
@@ -95,8 +107,24 @@ export function initOneBotServer(server: HttpServer) {
       try {
         const text = payload.toString();
         const data = JSON.parse(text) as OneBotWsEnvelope;
-        if (data.meta_event_type === 'heartbeat') {
-          connection.lastHeartbeatAt = nowIso();
+        if (data.post_type === 'meta_event') {
+          if (data.meta_event_type === 'heartbeat') {
+            connection.lastHeartbeatAt = nowIso();
+          } else if (data.meta_event_type === 'lifecycle') {
+            // lifecycle.connect 是 OneBot 实现宣告"我上线了"的唯一信号。
+            // 旧实现忽略它，导致 OneBot 账号的 status 永远不会变成 ONLINE。
+            const sub = (data as { sub_type?: string }).sub_type;
+            if (sub === 'connect' || sub === 'enable') {
+              account.status = 'ONLINE';
+              account.updatedAt = nowIso();
+              void saveAccountsToDisk();
+              addPlatformLog('INFO', `OneBot 账号上线: account=${account.name} (lifecycle.${sub})`);
+            } else if (sub === 'disable') {
+              account.status = 'OFFLINE';
+              account.updatedAt = nowIso();
+              void saveAccountsToDisk();
+            }
+          }
         }
         if (typeof data.echo === 'string') {
           const pending = connection.pendingActions.get(data.echo);
@@ -114,8 +142,18 @@ export function initOneBotServer(server: HttpServer) {
             return;
           }
         }
-        if (data.post_type === 'message') {
-          void handleOneBotIncomingMessage(account.id, data);
+        switch (data.post_type) {
+          case 'message':
+            void handleOneBotIncomingMessage(account.id, data);
+            break;
+          case 'notice':
+            void handleOneBotNotice(account.id, data);
+            break;
+          case 'request':
+            void handleOneBotRequest(account.id, data);
+            break;
+          default:
+            break;
         }
       } catch {
         addPlatformLog('WARN', `OneBot 收到无法解析的 JSON: connectionId=${connectionId}`);
@@ -125,25 +163,39 @@ export function initOneBotServer(server: HttpServer) {
     socket.on('close', () => {
       for (const [echo, pending] of connection.pendingActions.entries()) {
         clearTimeout(pending.timer);
-        pending.resolve({ status: 'failed', retcode: 1407, data: null, echo, msg: 'OneBot 连接已断开' });
+        pending.resolve({
+          status: 'failed',
+          retcode: 1407,
+          data: null,
+          echo,
+          msg: 'OneBot 连接已断开',
+        });
       }
       connection.pendingActions.clear();
       removeOneBotConnection(connectionId);
-      addPlatformLog('INFO', `OneBot 连接断开: account=${account.name}, connectionId=${connectionId}`);
+      addPlatformLog(
+        'INFO',
+        `OneBot 连接断开: account=${account.name}, connectionId=${connectionId}`,
+      );
     });
 
     socket.on('error', (error) => {
-      addPlatformLog('ERROR', `OneBot 连接异常: connectionId=${connectionId}, error=${error.message}`);
+      addPlatformLog(
+        'ERROR',
+        `OneBot 连接异常: connectionId=${connectionId}, error=${error.message}`,
+      );
     });
 
-    socket.send(JSON.stringify({
-      status: 'ok',
-      retcode: 1,
-      data: {
-        message: 'connected',
-        connectionId,
-      },
-    }));
+    socket.send(
+      JSON.stringify({
+        status: 'ok',
+        retcode: 1,
+        data: {
+          message: 'connected',
+          connectionId,
+        },
+      }),
+    );
   });
 
   addPlatformLog('INFO', 'OneBot 反向 WS 服务已初始化: path=/onebot/v11/ws');

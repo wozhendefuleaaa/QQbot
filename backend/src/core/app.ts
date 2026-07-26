@@ -21,9 +21,10 @@ import {
   nowIso,
   accounts,
   syncSaveCriticalData,
-  cleanupTmpFiles
+  cleanupTmpFiles,
 } from './store.js';
 import { loadAllPlugins } from './plugin-manager.js';
+import { ensureYunzaiRoot, closeRenderer } from './yunzai/index.js';
 import { registerAccountRoutes } from '../modules/accounts/routes.js';
 import { registerChatRoutes } from '../modules/chat/routes.js';
 import { registerConfigRoutes } from '../modules/config/routes.js';
@@ -31,6 +32,7 @@ import { registerLogRoutes } from '../modules/logs/routes.js';
 import { registerOpenApiRoutes } from '../modules/openapi/routes.js';
 import { registerPlatformRoutes } from '../modules/platform/routes.js';
 import { registerPluginRoutes } from '../modules/plugins/routes.js';
+import { registerYunzaiRoutes } from '../modules/yunzai/routes.js';
 import { registerOneBotRoutes } from '../modules/onebot/routes.js';
 import { registerQuickReplyRoutes } from '../modules/quickreply/routes.js';
 import { registerStatisticsRoutes } from '../modules/statistics/routes.js';
@@ -42,7 +44,12 @@ import { registerMarketRoutes } from '../modules/market/routes.js';
 import { initializeDefaultAdmin, ensureJwtSecretSafety } from './auth.js';
 import { swaggerSpec } from './swagger.js';
 import swaggerUi from 'swagger-ui-express';
-import { createApiRateLimiter, errorHandler, notFoundHandler, authMiddleware } from './middleware/index.js';
+import {
+  createApiRateLimiter,
+  errorHandler,
+  notFoundHandler,
+  authMiddleware,
+} from './middleware/index.js';
 
 const app = express();
 
@@ -51,44 +58,51 @@ app.use(createApiRateLimiter());
 
 // CORS 配置 - 根据环境动态配置
 const corsOrigins = process.env.CORS_ORIGINS
-  ? process.env.CORS_ORIGINS.split(',').map(o => o.trim())
-  : (process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175']);
+  ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim())
+  : process.env.NODE_ENV === 'production'
+    ? []
+    : ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175'];
 
 app.use(
   cors({
-    origin: process.env.NODE_ENV === 'production'
-      ? corsOrigins
-      : '*', // 开发环境允许所有来源
+    origin: process.env.NODE_ENV === 'production' ? corsOrigins : '*', // 开发环境允许所有来源
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-    exposedHeaders: ['X-Response-Time', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset'],
+    exposedHeaders: [
+      'X-Response-Time',
+      'X-RateLimit-Limit',
+      'X-RateLimit-Remaining',
+      'X-RateLimit-Reset',
+    ],
     credentials: true,
-    maxAge: 86400 // 预检请求缓存 24 小时
-  })
+    maxAge: 86400, // 预检请求缓存 24 小时
+  }),
 );
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-app.use(fileUpload({
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB 限制
-  createParentPath: true
-}));
+app.use(
+  fileUpload({
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB 限制
+    createParentPath: true,
+  }),
+);
 
 // 请求日志中间件 - 记录响应时间
 app.use((req, res, next) => {
   const startTime = Date.now();
-  
+
   // 响应完成后记录日志（不设置 header，因为响应已完成）
   res.on('finish', () => {
     const duration = Date.now() - startTime;
-    
+
     // 只记录非健康检查的请求
     if (req.path !== '/health' && req.path !== '/ready') {
       const logLevel = res.statusCode >= 400 ? 'WARN' : 'INFO';
       console.log(`[${logLevel}] ${req.method} ${req.path} - ${res.statusCode} (${duration}ms)`);
     }
   });
-  
+
   next();
 });
 
@@ -98,7 +112,7 @@ app.get('/health', (_req, res) => {
   res.json({
     status: 'ok',
     service: 'qqbot-backend',
-    timestamp: nowIso()
+    timestamp: nowIso(),
   });
 });
 
@@ -108,7 +122,7 @@ app.get('/ready', async (_req, res) => {
 
   const checks: Record<string, string> = {
     mysql: 'skipped',
-    redis: 'skipped'
+    redis: 'skipped',
   };
 
   try {
@@ -132,7 +146,7 @@ app.get('/ready', async (_req, res) => {
     res.status(503).json({
       status: 'not_ready',
       checks,
-      error: error instanceof Error ? error.message : String(error)
+      error: error instanceof Error ? error.message : String(error),
     });
   }
 });
@@ -140,7 +154,10 @@ app.get('/ready', async (_req, res) => {
 // 无认证路由
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.get('/api-docs.json', (_req, res) => res.json(swaggerSpec));
-app.use('/api/auth', registerAuthRoutes);
+// registerAuthRoutes 内部已经做了 app.use('/api/auth', router)。
+// 此前这里把注册函数本身当成中间件传给 app.use，于是每次请求 /api/auth/*
+// 都会以 (req, res, next) 调用它，抛 "app.use is not a function" → 登录恒 500。
+registerAuthRoutes(app);
 
 // External API 路由（使用独立的 OpenAPI Token 认证，必须在 JWT 认证中间件之前注册）
 registerExternalApiRoutes(app);
@@ -159,6 +176,7 @@ registerPlatformRoutes(app);
 registerChatRoutes(app);
 registerConfigRoutes(app);
 registerPluginRoutes(app);
+registerYunzaiRoutes(app);
 registerLogRoutes(app);
 registerStatisticsRoutes(app);
 registerOpenApiRoutes(app);
@@ -207,6 +225,15 @@ async function bootstrap() {
   // 初始化默认管理员账户
   await initializeDefaultAdmin();
 
+  // 物化云崽运行时根目录（lib 垫片 + 默认配置），
+  // 这是真实 Yunzai 插件包 `import '../../../lib/plugins/plugin.js'` 能解析的前提
+  try {
+    const root = await ensureYunzaiRoot();
+    addSystemLog('INFO', 'plugin', `云崽运行时根目录: ${root}`);
+  } catch (error) {
+    addSystemLog('ERROR', 'plugin', `云崽运行时初始化失败: ${error}`);
+  }
+
   // 加载插件
   try {
     await loadAllPlugins();
@@ -219,7 +246,7 @@ async function bootstrap() {
 
     const { initOneBotServer } = await import('../modules/onebot/server.js');
     initOneBotServer(server);
-    
+
     // 自动连接第一个 QQ 官方账号
     autoConnectFirstAccount();
 
@@ -235,10 +262,10 @@ async function bootstrap() {
  */
 async function autoConnectFirstAccount() {
   // 等待一小段时间确保服务完全启动
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+
   // 查找第一个有 appId 和 appSecret 的账号
-  const validAccount = accounts.find(a => a.appId && a.appSecret);
+  const validAccount = accounts.find((a) => a.appId && a.appSecret);
   if (validAccount) {
     addSystemLog('INFO', 'framework', `检测到有效账号 "${validAccount.name}"，正在自动连接...`);
     try {
@@ -275,10 +302,12 @@ async function setupProcessExitHooks() {
 
   // SIGINT/SIGTERM 同步阻塞，确保 flush 完成后再 exit
   process.on('SIGINT', () => {
+    void closeRenderer();
     flushAndExit('SIGINT');
   });
 
   process.on('SIGTERM', () => {
+    void closeRenderer();
     flushAndExit('SIGTERM');
   });
 

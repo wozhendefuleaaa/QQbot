@@ -4,14 +4,23 @@
 
 import { addSystemLog } from '../store.js';
 
+/**
+ * Handler 回调签名。云崽的 handler 形如
+ * `async (e, args, reject) => any`，第一个参数是事件对象。
+ */
+export type HandlerFn = (...args: any[]) => any;
+
 /** Handler 事件存储 */
-const handlerEvents: Record<string, Array<{
-  priority: number;
-  fn: Function;
-  ns: string;
-  self: any;
-  key: string;
-}>> = {};
+const handlerEvents: Record<
+  string,
+  Array<{
+    priority: number;
+    fn: HandlerFn;
+    ns: string;
+    self: any;
+    key: string;
+  }>
+> = {};
 
 /**
  * Handler 管理器
@@ -20,25 +29,32 @@ export const Handler = {
   /**
    * 添加事件处理器
    */
-  add(cfg: { ns: string; fn: Function; self?: any; priority?: number; key?: string; event?: string }): void {
+  add(cfg: {
+    ns: string;
+    fn: HandlerFn;
+    self?: any;
+    priority?: number;
+    key?: string;
+    event?: string;
+  }): void {
     const key = cfg.key || cfg.event;
     if (!key || !cfg.fn) return;
-    
+
     Handler.del(cfg.ns, key);
     addSystemLog('INFO', 'plugin', `[Handler][注册]: [${cfg.ns}][${key}]`);
-    
+
     if (!handlerEvents[key]) handlerEvents[key] = [];
     handlerEvents[key].push({
       priority: cfg.priority ?? 500,
       fn: cfg.fn,
       ns: cfg.ns,
       self: cfg.self,
-      key
+      key,
     });
-    
+
     handlerEvents[key].sort((a, b) => a.priority - b.priority);
   },
-  
+
   /**
    * 删除事件处理器
    */
@@ -49,9 +65,9 @@ export const Handler = {
       }
       return;
     }
-    
+
     if (!handlerEvents[key]) return;
-    
+
     for (let i = handlerEvents[key].length - 1; i >= 0; i--) {
       if (handlerEvents[key][i].ns === ns) {
         handlerEvents[key].splice(i, 1);
@@ -59,20 +75,20 @@ export const Handler = {
     }
     handlerEvents[key].sort((a, b) => a.priority - b.priority);
   },
-  
+
   /**
    * 调用所有处理器
    */
   async callAll(key: string, e: any, args?: any): Promise<any> {
     return Handler.call(key, e, args, true);
   },
-  
+
   /**
    * 调用处理器
    */
   async call(key: string, e: any, args?: any, allHandler: boolean = false): Promise<any> {
     if (!handlerEvents[key]) return undefined;
-    
+
     let ret: any;
     for (const obj of handlerEvents[key]) {
       let done = true;
@@ -82,7 +98,7 @@ export const Handler = {
         }
         done = false;
       };
-      
+
       ret = await obj.fn.call(obj.self, e, args, reject);
       if (done && !allHandler) {
         addSystemLog('INFO', 'plugin', `[Handler][Done]: [${obj.ns}][${key}]`);
@@ -91,21 +107,21 @@ export const Handler = {
     }
     return ret;
   },
-  
+
   /**
    * 检查处理器是否存在
    */
   has(key: string): boolean {
     return !!handlerEvents[key] && handlerEvents[key].length > 0;
   },
-  
+
   /**
    * 获取指定key的所有处理器
    */
-  get(key: string): Array<{ priority: number; fn: Function; ns: string; self: any; key: string }> {
+  get(key: string): Array<{ priority: number; fn: HandlerFn; ns: string; self: any; key: string }> {
     return handlerEvents[key] ? [...handlerEvents[key]] : [];
   },
-  
+
   /**
    * 清空所有处理器
    */
@@ -113,7 +129,7 @@ export const Handler = {
     for (const key in handlerEvents) {
       delete handlerEvents[key];
     }
-  }
+  },
 };
 
 /**
@@ -123,6 +139,6 @@ export function createRuntimeHandler() {
   return {
     has: Handler.has,
     call: (key: string, e: any, args?: any) => Handler.call(key, e, args),
-    callAll: (key: string, e: any, args?: any) => Handler.callAll(key, e, args)
+    callAll: (key: string, e: any, args?: any) => Handler.callAll(key, e, args),
   };
 }

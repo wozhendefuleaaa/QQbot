@@ -3,6 +3,8 @@
  * 基于官方文档：https://bot.q.qq.com/wiki/develop/api-v2/
  */
 
+import type { MessageSegment } from '../message/segment.js';
+
 // ==================== Gateway Opcodes ====================
 export const GatewayOpcode = {
   DISPATCH: 0,
@@ -44,8 +46,7 @@ export const Intent = {
 } as const;
 
 /** 默认订阅：公域消息 + 频道基础 + 频道成员 */
-export const DEFAULT_INTENTS =
-  Intent.PUBLIC_GUILD_MESSAGES | Intent.GUILDS | Intent.GUILD_MEMBERS;
+export const DEFAULT_INTENTS = Intent.PUBLIC_GUILD_MESSAGES | Intent.GUILDS | Intent.GUILD_MEMBERS;
 
 // ==================== Gateway Payload ====================
 export interface GatewayPayload<T = unknown> {
@@ -129,24 +130,46 @@ export interface KeyboardButton {
   id?: string;
   render_data: {
     label: string;
-    visited_label?: string;
-    style?: number;
+    /** 点击后的文本，官方要求必填 */
+    visited_label: string;
+    /** 0 灰色线框，1 蓝色线框 */
+    style: number;
   };
   action: {
+    /** 0 跳转链接，1 回调服务端，2 指令按钮 */
     type: number;
-    permission?: {
+    permission: {
+      /** 0 指定用户，1 仅管理员，2 所有人，3 指定身份组（仅频道） */
       type: number;
       specify_role_ids?: string[];
       specify_user_ids?: string[];
     };
+    data: string;
+    /** 指令按钮：点击后引用回复本消息 */
+    reply?: boolean;
+    /** 指令按钮：点击后直接发送 */
+    enter?: boolean;
+    /** 1 = 拉起 QQ 图片选择器（仅 C2C，移动端 8983+） */
+    anchor?: number;
+    /** 客户端不支持该 action 时的提示，官方要求必填 */
+    unsupport_tips: string;
+    /** @deprecated 官方已废弃 */
     click_limit?: number;
-    data?: string;
+    /** @deprecated 官方已废弃 */
     at_bot_show_channel_list?: boolean;
   };
 }
 
+/**
+ * 键盘负载。官方是二选一：
+ *  - `{ id }`：使用后台配置的模板键盘
+ *  - `{ content: { rows } }`：内联键盘（最多 5 行，每行最多 5 个按钮）
+ *
+ * 旧定义只有裸 `rows`，与任何一种官方形态都不匹配。
+ */
 export interface KeyboardPayload {
-  rows: Array<{ buttons: KeyboardButton[] }>;
+  id?: string;
+  content?: { rows: Array<{ buttons: KeyboardButton[] }> };
 }
 
 export interface MediaPayload {
@@ -211,6 +234,10 @@ export interface MessageAttachment {
   height?: number;
   width?: number;
   size?: number;
+  /** 语音附件独有：wav 转码版本 */
+  voice_wav_url?: string;
+  /** 语音附件独有：ASR 转写参考文本 */
+  asr_refer_text?: string;
 }
 
 export interface MessageAuthor {
@@ -358,12 +385,36 @@ export interface ParsedInboundEvent {
   peerOpenId?: string;
   /** 显示名称 */
   peerName: string;
-  /** 清理后的消息内容 */
+  /** 纯文本内容，由 segments 生成，供不理解段模型的旧代码使用 */
   content: string;
+  /**
+   * 结构化消息段。图片/语音/视频/文件/at/引用/表情都在这里，
+   * 不再像旧实现那样被压成 `[非文本消息]` 占位符。
+   */
+  segments: MessageSegment[];
   /** 入站消息ID (用于被动回复) */
   inboundMsgId?: string;
+  /** 群聊中的实际发送者（member_openid） */
+  senderId?: string;
+  senderName?: string;
+  /** 频道场景的 guild id，DM 发送需要 */
+  guildId?: string;
+  /** 归一化后的通知事件；非 null 时应走 notice 通道而不是会话记录 */
+  notice?: NormalizedNotice;
+  /** 交互事件 id，需要通过 PUT /interactions/{id} 回执 */
+  interactionId?: string;
   /** 原始事件载荷 */
   rawPayload: unknown;
+}
+
+/** 归一化的通知事件载荷（与 backend/src/types.ts 的 NoticeEvent 对齐） */
+export interface NormalizedNotice {
+  noticeType: string;
+  subType?: string;
+  groupId?: string;
+  userId?: string;
+  operatorId?: string;
+  messageId?: string;
 }
 
 // ==================== Token 认证 ====================

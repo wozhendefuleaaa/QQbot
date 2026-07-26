@@ -97,7 +97,12 @@ const options: swaggerJsdoc.Options = {
           security: [{ bearerAuth: [] }],
           parameters: [
             { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
-            { name: 'action', in: 'path', required: true, schema: { type: 'string', enum: ['start', 'stop'] } },
+            {
+              name: 'action',
+              in: 'path',
+              required: true,
+              schema: { type: 'string', enum: ['start', 'stop'] },
+            },
           ],
           responses: { '200': { description: '操作成功' } },
         },
@@ -147,7 +152,10 @@ const options: swaggerJsdoc.Options = {
           tags: ['External'],
           summary: '发送消息 (OpenAPI)',
           security: [{ openApiToken: [] }],
-          responses: { '200': { description: '消息已发送' }, '503': { description: '机器人未连接' } },
+          responses: {
+            '200': { description: '消息已发送' },
+            '503': { description: '机器人未连接' },
+          },
         },
       },
     },

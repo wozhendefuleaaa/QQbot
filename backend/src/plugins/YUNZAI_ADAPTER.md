@@ -308,24 +308,38 @@ initYunzaiGlobals(bot);
 
 ### 完全兼容
 
-- ✅ 插件基类（YunzaiPlugin）
-- ✅ 消息段构建器（segment）
-- ✅ 事件处理器系统（Handler）
-- ✅ 配置管理（cfg）
-- ✅ 上下文管理（setContext/getContext/finish）
-- ✅ 权限系统（isMaster/isAdmin）
-- ✅ Bot 对象 API
-- ✅ 事件对象属性
+- ✅ 插件基类（`plugin` / `YunzaiPlugin`），含相对路径 `import` 框架
+- ✅ 消息段构建器（`segment`），全部段类型都会被真正发送
+- ✅ 事件处理器总线（`Handler`），`plugin.handler[]` 会注册进去
+- ✅ 配置管理（`cfg`），读取 `config/config/*.yaml` 与 `default_config/*.yaml`
+- ✅ 上下文管理（`setContext` / `getContext` / `finish` / `awaitContext`）
+- ✅ 权限系统：`rule.permission` 的 master / owner / admin / all 全部生效
+- ✅ 事件对象：按官方 `dealMsg()` 实现
+  （`e.msg` / `e.img` / `e.file` / `e.at` / `e.atBot` / `e.isMaster` /
+  `e.source` / `e.getReply()` / `e.hasAlias` / `e.logText`）
+- ✅ `e.reply(msg, quote, data)` 的 `quote` / `data.at` / `data.recallMsg`
+- ✅ `common`（`sleep` / `relpyPrivate` / `downFile` / `makeForwardMsg`）
+- ✅ `redis`：`REDIS_URL` 时接真实 Redis，否则内存实现，两种 TTL 写法都支持
+- ✅ 渲染：art-template + puppeteer，`renderImg` / `runtime.render` / `puppeteer.screenshot`
+- ✅ `Runtime` 类与 `#yunzai` 子路径映射
 
 ### 部分兼容
 
-- ⚠️ 渲染功能（renderImg）- 需要额外配置 Puppeteer
-- ⚠️ 米游社相关功能 - 需要安装 MysInfo 模块
+- ⚠️ `Bot` 对象：消息收发、群管理、成员查询按平台能力实现；
+  OneBot 账号覆盖度高于 QQ 官方（官方未开放部分接口）
+- ⚠️ 渲染：容器内需要 Chromium 依赖。不可用时降级为文本，
+  可在 WebUI「云崽兼容」页看到探测结果
+- ⚠️ `#miao` / `#miao.models`：映射已就绪，但需要你把 `miao-plugin` 也放进 `plugins/`
+- ⚠️ 合并转发：OneBot 支持；QQ 官方未开放，会降级为多条消息
 
 ### 不兼容
 
-- ❌ 原生 ICQQ 协议相关功能
-- ❌ Yunzai 原生数据库操作
+- ❌ ICQQ / OICQ 协议层能力（`Bot.sendApi`、群文件系统 `e.group.fs` 等）
+- ❌ 真实 QQ 号：官方机器人用 openid，主人配置请填 openid
+- ❌ `plugins/genshin` 自带的米游社业务（`MysInfo` / `NoteUser` / `MysUser` / `gsCfg`）
+- ❌ Yunzai 原生数据库（sequelize / sqlite）操作
+
+完整的支持矩阵与排查手册见 [`docs/YUNZAI_MIGRATION.md`](../../../docs/YUNZAI_MIGRATION.md)。
 
 ## 示例插件
 
@@ -333,9 +347,18 @@ initYunzaiGlobals(bot);
 
 ## 从 Yunzai 迁移
 
-1. 将插件文件复制到 `plugins/` 目录
-2. 确保插件使用 ES Module 格式（`export class`）
-3. 插件会自动被识别并加载
+把插件包**整个目录**复制到 `backend/yunzai/plugins/`，重启即可 ——
+不需要修改 import 路径，也不需要改写成本文档里的单类形式。
+
+```bash
+cp -r ~/Yunzai-Bot/plugins/some-plugin backend/yunzai/plugins/
+npm run build && npm start
+```
+
+详见 [`docs/YUNZAI_MIGRATION.md`](../../../docs/YUNZAI_MIGRATION.md)。
+
+> 本文档描述的是**内置插件目录**（`backend/src/plugins/`）下的写法：
+> 直接写一个带 `rule` 数组的类。移植现成插件包不要用这种形式。
 
 ## 注意事项
 

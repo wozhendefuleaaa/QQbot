@@ -16,12 +16,18 @@
     "start:webui": "serve webui/dist -l 5173",
     "lint": "eslint 'backend/src/**/*.{ts,tsx}' 'webui/src/**/*.{ts,tsx}'",
     "format": "prettier --write 'backend/src/**/*.ts' 'webui/src/**/*.{ts,tsx}'",
-    "format:check": "prettier --check 'backend/src/**/*.ts' 'webui/src/**/*.{ts,tsx}'"
+    "format:check": "prettier --check 'backend/src/**/*.ts' 'webui/src/**/*.{ts,tsx}'",
+    "test": "npm run test -w backend && npm run test -w webui",
+    "test:backend": "npm run test -w backend",
+    "test:webui": "npm run test -w webui"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1",
     "@eslint/js": "^9.0.0",
+    "concurrently": "^9.2.1",
     "eslint": "^9.0.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^17.7.0",
     "prettier": "^3.5.0",
     "typescript-eslint": "^8.0.0"
   }

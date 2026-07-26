@@ -44,7 +44,14 @@ interface PythonPluginProcess {
   process: ChildProcess;
   pluginId: string;
   pluginPath: string;
-  pendingRequests: Map<string, { resolve: Function; reject: Function; timeout: NodeJS.Timeout }>;
+  pendingRequests: Map<
+    string,
+    {
+      resolve: (value: unknown) => void;
+      reject: (reason?: unknown) => void;
+      timeout: NodeJS.Timeout;
+    }
+  >;
   initialized: boolean;
   meta?: PythonPluginMeta;
 }
@@ -60,7 +67,7 @@ let globalContext: PluginContext | null = null;
  */
 async function checkPythonAvailable(): Promise<string | null> {
   const pythonCommands = ['python3', 'python'];
-  
+
   for (const cmd of pythonCommands) {
     try {
       const result = await new Promise<boolean>((resolve) => {
@@ -325,7 +332,7 @@ function sendPythonRequest(
   pluginId: string,
   method: string,
   params: any,
-  timeout: number = 30000
+  timeout: number = 30000,
 ): Promise<any> {
   return new Promise((resolve, reject) => {
     const pluginProcess = pythonProcesses.get(pluginId);
@@ -339,7 +346,7 @@ function sendPythonRequest(
       type: 'request',
       id: requestId,
       method,
-      params
+      params,
     };
 
     const timeoutHandle = setTimeout(() => {
@@ -350,7 +357,7 @@ function sendPythonRequest(
     pluginProcess.pendingRequests.set(requestId, {
       resolve,
       reject,
-      timeout: timeoutHandle
+      timeout: timeoutHandle,
     });
 
     try {
@@ -372,14 +379,14 @@ function handlePythonResponse(pluginId: string, data: string, ctx?: PluginContex
 
   try {
     const message: PythonMessage = JSON.parse(data);
-    
+
     if (message.type === 'response' && message.id) {
       // 处理请求响应
       const pending = pluginProcess.pendingRequests.get(message.id);
       if (pending) {
         clearTimeout(pending.timeout);
         pluginProcess.pendingRequests.delete(message.id);
-        
+
         if (message.error) {
           pending.reject(new Error(message.error));
         } else {
@@ -393,18 +400,24 @@ function handlePythonResponse(pluginId: string, data: string, ctx?: PluginContex
         addSystemLog('WARN', 'plugin', `Python 插件事件处理失败: 上下文不可用 - ${pluginId}`);
         return;
       }
-      
+
       switch (message.method) {
-        case 'send_message':
+        case 'send_message': {
           const params = message.params || {};
-          context.sendMessage(params.targetId, params.targetType, params.text).catch(err => {
+          context.sendMessage(params.targetId, params.targetType, params.text).catch((err) => {
             addSystemLog('ERROR', 'plugin', `Python 插件发送消息失败: ${err}`);
           });
           break;
-        case 'log':
+        }
+        case 'log': {
           const logParams = message.params || {};
-          addSystemLog((logParams.level || 'info').toUpperCase() as 'INFO' | 'WARN' | 'ERROR', 'plugin', `[${pluginId}] ${logParams.message || ''}`);
+          addSystemLog(
+            (logParams.level || 'info').toUpperCase() as 'INFO' | 'WARN' | 'ERROR',
+            'plugin',
+            `[${pluginId}] ${logParams.message || ''}`,
+          );
           break;
+        }
         default:
           addSystemLog('WARN', 'plugin', `未知的 Python 插件事件: ${message.method}`);
       }
@@ -417,7 +430,10 @@ function handlePythonResponse(pluginId: string, data: string, ctx?: PluginContex
 /**
  * 从 Python 插件文件加载插件
  */
-export async function loadPythonPlugin(filePath: string, ctx: PluginContext): Promise<Plugin | null> {
+export async function loadPythonPlugin(
+  filePath: string,
+  ctx: PluginContext,
+): Promise<Plugin | null> {
   // 检查 Python 是否可用
   const pythonCmd = await checkPythonAvailable();
   if (!pythonCmd) {
@@ -432,7 +448,7 @@ export async function loadPythonPlugin(filePath: string, ctx: PluginContext): Pr
   }
 
   const pluginId = path.basename(filePath, '.py');
-  
+
   // 如果已加载，先卸载
   if (pythonProcesses.has(pluginId)) {
     await unloadPythonPlugin(pluginId);
@@ -443,13 +459,13 @@ export async function loadPythonPlugin(filePath: string, ctx: PluginContext): Pr
   if (!fs.existsSync(runtimeDir)) {
     fs.mkdirSync(runtimeDir, { recursive: true });
   }
-  
+
   const runtimeScript = path.join(runtimeDir, 'plugin_runtime.py');
   fs.writeFileSync(runtimeScript, getPythonRuntimeScript());
 
   // 读取插件文件内容，检查是否需要注入运行时代码
   const pluginContent = fs.readFileSync(filePath, 'utf-8');
-  
+
   // 创建临时启动脚本
   const bootstrapScript = path.join(runtimeDir, `bootstrap_${pluginId}.py`);
   const bootstrapContent = `
@@ -495,7 +511,7 @@ handler.run()
     const proc = spawn(pythonCmd, [bootstrapScript], {
       cwd: path.dirname(filePath),
       env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
     });
 
     const pluginProcess: PythonPluginProcess = {
@@ -503,13 +519,16 @@ handler.run()
       pluginId,
       pluginPath: filePath,
       pendingRequests: new Map(),
-      initialized: false
+      initialized: false,
     };
 
     let stderrBuffer = '';
 
     proc.stdout?.on('data', (data: Buffer) => {
-      const lines = data.toString().split('\n').filter((line: string) => line.trim());
+      const lines = data
+        .toString()
+        .split('\n')
+        .filter((line: string) => line.trim());
       for (const line of lines) {
         handlePythonResponse(pluginId, line, ctx);
       }
@@ -539,8 +558,8 @@ handler.run()
     // 等待进程启动后获取元数据
     setTimeout(async () => {
       try {
-        const meta = await sendPythonRequest(pluginId, 'get_meta', {}) as PythonPluginMeta;
-        
+        const meta = (await sendPythonRequest(pluginId, 'get_meta', {})) as PythonPluginMeta;
+
         if (!meta || !meta.id || !meta.name) {
           throw new Error('Python 插件元数据无效');
         }
@@ -560,15 +579,15 @@ handler.run()
           author: meta.author,
           enabled: true,
           priority: meta.priority,
-          
+
           onLoad: async (ctx) => {
             globalContext = ctx;
           },
-          
+
           onUnload: async () => {
             await unloadPythonPlugin(meta.id);
           },
-          
+
           onMessage: async (event, ctx) => {
             globalContext = ctx;
             try {
@@ -577,7 +596,7 @@ handler.run()
                 isGroup: event.isGroup,
                 senderId: event.senderId,
                 senderName: event.senderName,
-                groupId: event.groupId
+                groupId: event.groupId,
               });
               return result === true;
             } catch (error) {
@@ -585,8 +604,8 @@ handler.run()
               return false;
             }
           },
-          
-          commands: meta.commands?.map(cmd => ({
+
+          commands: meta.commands?.map((cmd) => ({
             name: cmd.name,
             aliases: cmd.aliases,
             description: cmd.description,
@@ -606,16 +625,16 @@ handler.run()
                     isGroup: event.isGroup,
                     senderId: event.senderId,
                     senderName: event.senderName,
-                    groupId: event.groupId
-                  }
+                    groupId: event.groupId,
+                  },
                 });
                 return result;
               } catch (error) {
                 addSystemLog('ERROR', 'plugin', `Python 插件命令执行错误: ${cmd.name} - ${error}`);
                 return `命令执行错误: ${error}`;
               }
-            }
-          }))
+            },
+          })),
         };
 
         addSystemLog('INFO', 'plugin', `Python 插件已加载: ${meta.name} v${meta.version}`);

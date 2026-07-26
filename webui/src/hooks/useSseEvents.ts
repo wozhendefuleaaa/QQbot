@@ -28,7 +28,7 @@ export function useSseEvents() {
       config_change: handleConfigChange,
       statistics_update: handleStatisticsUpdate,
     }),
-    [handleAccountUpdate, handlePluginStatus, handleConfigChange, handleStatisticsUpdate]
+    [handleAccountUpdate, handlePluginStatus, handleConfigChange, handleStatisticsUpdate],
   );
 
   const { connected, error } = useSSE({

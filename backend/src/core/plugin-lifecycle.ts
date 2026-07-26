@@ -4,7 +4,12 @@ import { Plugin, PluginConfig } from './plugin-types.js';
 import { addSystemLog } from './store.js';
 import { unloadPythonPlugin as unloadPythonPluginProcess } from './python-adapter.js';
 import {
-  PLUGINS_DIR, loadedPlugins, pluginConfig, disposePluginRuntime, setHelpCommandCache, setPluginConfig
+  PLUGINS_DIR,
+  loadedPlugins,
+  pluginConfig,
+  disposePluginRuntime,
+  setHelpCommandCache,
+  setPluginConfig,
 } from './plugin-core.js';
 
 export async function unloadPlugin(pluginId: string): Promise<boolean> {
@@ -27,8 +32,8 @@ export async function unloadPlugin(pluginId: string): Promise<boolean> {
 
 export async function reloadPlugin(pluginId: string): Promise<Plugin | null> {
   const files = await fs.readdir(PLUGINS_DIR);
-  const pluginFiles = files.filter(f =>
-    f.endsWith('.ts') || f.endsWith('.js') || f.endsWith('.mjs') || f.endsWith('.py')
+  const pluginFiles = files.filter(
+    (f) => f.endsWith('.ts') || f.endsWith('.js') || f.endsWith('.mjs') || f.endsWith('.py'),
   );
 
   for (const file of pluginFiles) {
@@ -50,7 +55,7 @@ export async function reloadPlugin(pluginId: string): Promise<Plugin | null> {
       if (plugin && plugin.id === pluginId) {
         const { loadPluginFromFile } = await import('./plugin-loader.js');
         const result = await loadPluginFromFile(filePath);
-        if (Array.isArray(result)) return result.find(p => p.id === pluginId) || null;
+        if (Array.isArray(result)) return result.find((p) => p.id === pluginId) || null;
         return result;
       }
     } catch {

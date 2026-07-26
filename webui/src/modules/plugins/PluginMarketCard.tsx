@@ -18,7 +18,12 @@ type PluginMarketCardProps = {
   onViewDetails?: () => void;
 };
 
-export function PluginMarketCard({ plugin, isInstalled, onInstall, onViewDetails }: PluginMarketCardProps) {
+export function PluginMarketCard({
+  plugin,
+  isInstalled,
+  onInstall,
+  onViewDetails,
+}: PluginMarketCardProps) {
   // 格式化更新时间
   const formatDate = (dateStr: string) => {
     try {
@@ -87,10 +92,7 @@ export function PluginMarketCard({ plugin, isInstalled, onInstall, onViewDetails
               云崽兼容
             </Badge>
           )}
-          <Badge 
-            variant="outline" 
-            className={`text-xs ${getCategoryColor(plugin.category)}`}
-          >
+          <Badge variant="outline" className={`text-xs ${getCategoryColor(plugin.category)}`}>
             {plugin.category}
           </Badge>
           {plugin.tags.slice(0, 2).map((tag) => (
@@ -134,12 +136,7 @@ export function PluginMarketCard({ plugin, isInstalled, onInstall, onViewDetails
             </Button>
           )}
           {onViewDetails && (
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={onViewDetails}
-              title="查看详情"
-            >
+            <Button variant="outline" size="icon" onClick={onViewDetails} title="查看详情">
               <Package className="w-4 h-4" />
             </Button>
           )}

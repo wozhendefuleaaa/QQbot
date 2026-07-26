@@ -1,9 +1,9 @@
 /**
  * QQ 机器人消息段 (Segment) API
- * 
+ *
  * 参考 qq-official-bot 的 icqq 风格设计，提供链式消息构建能力。
  * 同时兼容本项目的 yunzai segment 格式。
- * 
+ *
  * 消息段规则：
  * - 可重复组合: text, face, at, button
  * - 独立元素: image, video, audio, markdown, ark, embed
@@ -113,7 +113,7 @@ export interface FileSegment {
 
 /**
  * 静态 segment 工厂函数 (兼容 yunzai 风格)
- * 
+ *
  * 用法：
  *   segment.text("Hello")
  *   segment.at("123456")
@@ -171,19 +171,19 @@ export const segment = {
 
 /**
  * 消息构建器 - icqq 风格链式 API
- * 
+ *
  * 用法：
  *   new MessageBuilder()
  *     .text("Hello ")
  *     .at("123456")
  *     .text("!")
  *     .build()
- * 
+ *
  *   new MessageBuilder()
  *     .reply("msg-id-123")
  *     .image("https://example.com/photo.jpg")
  *     .build()
- * 
+ *
  *   new MessageBuilder()
  *     .markdown({ custom_template_id: "tmpl_1", params: [...] })
  *     .keyboard({ rows: [...] })
@@ -192,7 +192,14 @@ export const segment = {
 export class MessageBuilder {
   private segments: SegmentType[] = [];
   private hasStandalone: boolean = false;
-  private standaloneTypes = new Set<string>(['image', 'markdown', 'ark', 'embed', 'audio', 'video']);
+  private standaloneTypes = new Set<string>([
+    'image',
+    'markdown',
+    'ark',
+    'embed',
+    'audio',
+    'video',
+  ]);
 
   /** 添加文本 */
   text(content: string): this {
@@ -296,9 +303,7 @@ export class MessageBuilder {
     if (this.hasStandalone) {
       throw new Error(`每个消息只能包含一个独立元素，已存在独立元素`);
     }
-    const hasOther = this.segments.some(
-      (s) => s.type !== 'reply' && s.type !== type
-    );
+    const hasOther = this.segments.some((s) => s.type !== 'reply' && s.type !== type);
     if (hasOther) {
       throw new Error(`${type} 作为独立元素不能与 text/at/face 等组合元素共存`);
     }
@@ -385,7 +390,7 @@ export class MessageBuilder {
     return segs
       .filter(
         (s): s is TextSegment | AtSegment | FaceSegment =>
-          s.type === 'text' || s.type === 'at' || s.type === 'face'
+          s.type === 'text' || s.type === 'at' || s.type === 'face',
       )
       .map((s) => {
         if (s.type === 'text') return s.text;

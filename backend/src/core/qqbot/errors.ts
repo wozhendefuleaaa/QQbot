@@ -61,12 +61,32 @@ export const ErrorCode = {
 } as const;
 
 // 错误码数组（用于 includes 检查）
-const AUTH_ERROR_CODES = [ErrorCode.TOKEN_MISSING, ErrorCode.TOKEN_CHECK_NOT_PASS, ErrorCode.WRONG_APPID] as readonly number[];
+const AUTH_ERROR_CODES = [
+  ErrorCode.TOKEN_MISSING,
+  ErrorCode.TOKEN_CHECK_NOT_PASS,
+  ErrorCode.WRONG_APPID,
+] as readonly number[];
 const AUTH_RETRY_CODES = [ErrorCode.TOKEN_CHECK_FAILED] as readonly number[];
-const RATE_LIMIT_CODES = [ErrorCode.RATE_LIMIT, ErrorCode.CHANNEL_RATE_LIMIT, ErrorCode.MSG_SEND_OVER_LIMIT] as readonly number[];
-const MEDIA_ERROR_CODES = [ErrorCode.MEDIA_FETCH_FAILED, ErrorCode.MEDIA_CONVERT_FAILED] as readonly number[];
-const RETRACT_RETRY_CODES = [ErrorCode.RETRACT_INTERNAL_ERROR, ErrorCode.RETRACT_MSGID_ERROR] as readonly number[];
-const SAFETY_CODES = [ErrorCode.MSG_BEAT, ErrorCode.SAFETY_BEAT, ErrorCode.SAFETY_RATE_LIMIT, ErrorCode.SAFETY_GENERAL, ErrorCode.GROUP_INVALID] as readonly number[];
+const RATE_LIMIT_CODES = [
+  ErrorCode.RATE_LIMIT,
+  ErrorCode.CHANNEL_RATE_LIMIT,
+  ErrorCode.MSG_SEND_OVER_LIMIT,
+] as readonly number[];
+const MEDIA_ERROR_CODES = [
+  ErrorCode.MEDIA_FETCH_FAILED,
+  ErrorCode.MEDIA_CONVERT_FAILED,
+] as readonly number[];
+const RETRACT_RETRY_CODES = [
+  ErrorCode.RETRACT_INTERNAL_ERROR,
+  ErrorCode.RETRACT_MSGID_ERROR,
+] as readonly number[];
+const SAFETY_CODES = [
+  ErrorCode.MSG_BEAT,
+  ErrorCode.SAFETY_BEAT,
+  ErrorCode.SAFETY_RATE_LIMIT,
+  ErrorCode.SAFETY_GENERAL,
+  ErrorCode.GROUP_INVALID,
+] as readonly number[];
 
 // ==================== 错误分类 ====================
 export type ErrorCategory =
@@ -90,11 +110,7 @@ export interface ParsedError {
 /**
  * 根据错误码分类并决定是否可重试
  */
-export function parseApiError(
-  statusCode: number,
-  code?: number,
-  detail?: string
-): ParsedError {
+export function parseApiError(statusCode: number, code?: number, detail?: string): ParsedError {
   const msg = detail || `HTTP ${statusCode}`;
 
   // HTTP 状态码分类

@@ -42,7 +42,7 @@ export function PluginUploadDialog({
       reader.onload = (event) => {
         const fileContent = event.target?.result as string;
         onContentChange(fileContent);
-      }
+      };
       reader.readAsText(file);
     }
   };
@@ -63,9 +63,7 @@ export function PluginUploadDialog({
             <Upload className="w-5 h-5" />
             上传插件
           </DialogTitle>
-          <DialogDescription>
-            选择一个插件文件（.ts 或 .js）上传到服务器
-          </DialogDescription>
+          <DialogDescription>选择一个插件文件（.ts 或 .js）上传到服务器</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">

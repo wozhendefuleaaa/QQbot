@@ -18,7 +18,7 @@ export {
   sendEmbedMessage,
   sendKeyboardMessage,
   sendMixedMessage,
-  QQ_MSG_TYPE
+  QQ_MSG_TYPE,
 } from './gateway-message.js';
 
 // 导出消息类型
@@ -27,23 +27,23 @@ export type {
   QQArkPayload,
   QQEmbedPayload,
   QQKeyboardPayload,
-  QQMessagePayload
+  QQMessagePayload,
 } from './gateway-message.js';
 
 // 群组管理功能
-export { 
-  getGroupMembers, 
-  muteGroupMember, 
-  unmuteGroupMember, 
-  kickGroupMember 
+export {
+  getGroupMembers,
+  muteGroupMember,
+  unmuteGroupMember,
+  kickGroupMember,
 } from './gateway-group.js';
 
 // 工具函数
-export { 
-  parseInboundEvent, 
-  sanitizeInboundContent, 
-  firstNonEmptyString, 
-  safePayloadSnippet 
+export {
+  parseInboundEvent,
+  sanitizeInboundContent,
+  firstNonEmptyString,
+  safePayloadSnippet,
 } from './gateway-utils.js';
 
 // 类型导出
@@ -51,13 +51,13 @@ export type { ParsedInboundEvent } from './gateway-types.js';
 export type { GatewayPayload, GatewayHelloData } from './gateway-utils.js';
 
 // 常量导出
-export { 
-  OP_RECONNECT, 
-  OP_INVALID_SESSION, 
-  OP_HELLO, 
-  OP_HEARTBEAT_ACK, 
-  DEFAULT_INTENTS, 
-  FACE_PATTERN 
+export {
+  OP_RECONNECT,
+  OP_INVALID_SESSION,
+  OP_HELLO,
+  OP_HEARTBEAT_ACK,
+  DEFAULT_INTENTS,
+  FACE_PATTERN,
 } from './gateway-utils.js';
 
 // 频道管理功能
@@ -71,7 +71,7 @@ export {
   updateChannel,
   deleteChannel,
   CHANNEL_TYPE,
-  CHANNEL_PERMISSION
+  CHANNEL_PERMISSION,
 } from './gateway-channel.js';
 
 // 频道相关类型导出
@@ -80,7 +80,7 @@ export type {
   QQGuildInfo,
   QQChannelInfo,
   CreateChannelRequest,
-  UpdateChannelRequest
+  UpdateChannelRequest,
 } from './gateway-channel.js';
 
 // 错误处理功能
@@ -89,11 +89,8 @@ export {
   createGatewayError,
   retry,
   handleApiResponse,
-  safeApiCall
+  safeApiCall,
 } from './gateway-error.js';
 
 // 错误相关类型导出
-export type {
-  GatewayError,
-  RetryOptions
-} from './gateway-error.js';
+export type { GatewayError, RetryOptions } from './gateway-error.js';

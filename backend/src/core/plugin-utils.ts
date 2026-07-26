@@ -51,7 +51,9 @@ export function matchesCronPattern(pattern: string, date: Date): boolean {
   );
 }
 
-export function generateHelpText(commands: Array<{ name: string; description: string; usage?: string }>): string {
+export function generateHelpText(
+  commands: Array<{ name: string; description: string; usage?: string }>,
+): string {
   if (commands.length === 0) return '📋 暂无可用命令';
 
   return ['📋 可用命令列表：']

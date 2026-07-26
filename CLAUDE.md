@@ -18,7 +18,9 @@ QQ 机器人管理平台 — 支持 QQ 官方机器人 (WebSocket Gateway) 与 O
 | 数据库(可选) | MySQL + Redis | `mysql2`, `ioredis`; 默认使用文件系统存储 (`backend/data/`) |
 | 认证 | JWT + bcryptjs + SHA-256 | `jsonwebtoken` 9.x, `bcryptjs` 3.x, OpenAPI Token 哈希存储 |
 | API 文档 | swagger-jsdoc + swagger-ui-express | OpenAPI 3.0 规范, `/api-docs` 端点 |
-| 测试 | vitest | 轻量级单元测试框架 |
+| 消息渲染 | puppeteer + art-template | 云崽插件出图 |
+| 配置 | yaml | 云崽 config/*.yaml |
+| 测试 | vitest | 后端 113 用例 |
 | 开发工具 | tsx (watch), tsc (构建) | `tsx` 4.x, `TypeScript` 5.6 |
 | 编译目标 | ES2022, NodeNext 模块解析 | `strict: true` |
 
@@ -36,144 +38,87 @@ QQ 机器人管理平台 — 支持 QQ 官方机器人 (WebSocket Gateway) 与 O
 | Toast | sonner | 2.x |
 | Markdown | react-markdown | 10.x |
 | 路径别名 | `@/` → `src/` | tsconfig `paths` + vite `resolve.alias` |
-| 代码风格 | ESLint Flat Config + Prettier | typescript-eslint, 根 package.json |
+| 测试 | vitest + @testing-library/react + jsdom | 前端 24 用例 |
+| 代码风格 | ESLint Flat Config + Prettier | typescript-eslint + react-hooks + jsx-a11y |
 
 ---
 
 ## 项目结构
 
 ```
-wawa-qqbot/                          # npm workspaces monorepo
-├── package.json                     # 根配置: workspaces=["backend","webui"]
-├── .env.example                     # 环境变量模板
-├── docker-compose.yml               # MySQL 8.4 + Redis 7.4 + 统一服务
-├── Dockerfile                       # 多阶段构建
-├── docker-start.sh                  # 容器启动脚本（进程监控 + 优雅关闭）
-│
-├── .prettierrc                      # Prettier 格式化配置
-├── .prettierignore                  # Prettier 忽略文件
-├── eslint.config.mjs                # ESLint Flat Config (typescript-eslint)
+QQbot/                               # npm workspaces monorepo
+├── package.json                     # workspaces=["backend","webui"]
+├── docker-compose.yml / Dockerfile / docker-start.sh
+├── eslint.config.mjs / .prettierrc
+├── .github/workflows/ci.yml         # lint → format → test → build
+├── docs/
+│   ├── YUNZAI_MIGRATION.md          # Yunzai 插件迁移指南
+│   └── MESSAGE_TYPES.md             # 消息类型支持矩阵
 │
 ├── backend/
-│   ├── package.json                 # @qqbot/backend, ESM
-│   ├── tsconfig.json                # target: ES2022, module: NodeNext
-│   ├── vitest.config.ts             # vitest 单元测试配置
+│   ├── vitest.config.ts
+│   ├── scripts/copy-plugin-assets.mjs   # 把 src/plugins 的非 .ts 资源复制进 dist
+│   ├── yunzai/                      # 云崽运行时根（启动时自动生成，已 gitignore）
+│   │   ├── lib/                     # 框架垫片，插件 import 的就是这里
+│   │   ├── config/{config,default_config}/*.yaml
+│   │   └── plugins/                 # ← 用户把 Yunzai 插件包整个放这里
 │   └── src/
-│       ├── index.ts                 # 入口: import('./core/app.js')
-│       ├── types.ts                 # 全局类型定义（BotAccount, Message, PluginInfo...）
+│       ├── index.ts  types.ts
 │       ├── core/
-│       │   ├── app.ts               # Express 应用初始化与启动（bootstrap 函数）
-│       │   ├── store.ts             # 内存数据存储 + 文件持久化 + 原子写入 + 索引
-│       │   ├── auth.ts              # 用户认证系统（JWT + 密码哈希 + 密钥安全检查）
-│       │   ├── plugin-manager.ts    # 插件生命周期管理（加载/卸载/消息分发）
-│       │   ├── plugin-types.ts      # 插件接口类型定义
-│       │   ├── plugin-utils.ts      # 插件工具函数（cron匹配/帮助文本/命令列表）
-│       │   ├── python-adapter.ts    # Python 插件子进程适配器
-│       │   ├── yunzai-adapter.ts    # 云崽适配器兼容层（重新导出入口）
-│       │   ├── swagger.ts           # Swagger/OpenAPI 3.0 文档定义
-│       │   ├── middleware/
-│       │   │   ├── index.ts         # 中间件统一导出
-│       │   │   ├── auth.ts          # JWT 认证中间件 + 角色检查 + 强制改密拦截
-│       │   │   ├── error-handler.ts # 错误类体系 + 全局错误处理
-│       │   │   ├── rate-limit.ts    # 内存速率限制中间件
-│       │   │   └── validator.ts     # 请求体/参数校验中间件
-│       │   └── yunzai/
-│       │       ├── index.ts         # 云崽主模块（全局对象注入、加载/转换）
-│       │       ├── types.ts         # 云崽类型定义
-│       │       ├── config.ts        # 云崽配置 + 权限（master/admin）
-│       │       ├── segment.ts       # 消息段构建与转换
-│       │       ├── handler.ts       # 事件处理器实现
-│       │       ├── plugin.ts        # YunzaiPlugin 基类
-│       │       ├── event.ts         # 事件创建工厂函数
-│       │       └── bot.ts           # YunzaiBot 类（EventEmitter 风格）
+│       │   ├── app.ts  store.ts  auth.ts  swagger.ts
+│       │   ├── message/             # ★ 统一消息段模型（全项目唯一真相来源）
+│       │   │   ├── segment.ts       # 24 种段类型 + 构造器
+│       │   │   ├── cq.ts            # CQ 码 ⇄ 段；OneBot 段互转
+│       │   │   └── plain.ts         # 段 → 纯文本（展示层）
+│       │   ├── qqbot/               # QQ 官方 SDK
+│       │   │   ├── events.ts        # 全事件解析 → 段
+│       │   │   ├── content.ts       # attachments/mentions/引用/表情 → 段
+│       │   │   ├── media.ts         # 富媒体上传（含分片）
+│       │   │   ├── send-segments.ts # 段数组 → 多次 API 调用编排
+│       │   │   ├── msg-seq.ts       # 被动回复的 (msg_id, msg_seq) 递增
+│       │   │   ├── interaction.ts   # PUT /interactions/{id} 回执
+│       │   │   ├── messages.ts  gateway.ts  auth.ts  errors.ts  types.ts
+│       │   ├── yunzai/              # 云崽兼容层
+│       │   │   ├── bootstrap.ts     # 物化运行时根 + lib 垫片
+│       │   │   ├── paths.ts         # 运行时目录解析（YUNZAI_ROOT）
+│       │   │   ├── event.ts         # e 对象（严格对齐官方 dealMsg）
+│       │   │   ├── bridge.ts        # 云崽 segment ⇄ 统一段模型
+│       │   │   ├── renderer.ts      # art-template + puppeteer 出图
+│       │   │   ├── redis.ts         # 真实 Redis / 带 TTL 的内存实现
+│       │   │   ├── common.ts        # lib/common/common.js 实现
+│       │   │   ├── runtime.ts       # Runtime 类
+│       │   │   ├── plugin.ts  handler.ts  config.ts  segment.ts  bot.ts  types.ts
+│       │   ├── plugin-core.ts       # 上下文、cron、共享 Bot
+│       │   ├── plugin-loader.ts     # 插件包/文件加载
+│       │   ├── plugin-router.ts     # 消息/通知/请求分发 + 权限
+│       │   ├── plugin-lifecycle.ts  plugin-manager.ts（barrel）
+│       │   ├── plugin-types.ts  plugin-utils.ts  python-adapter.ts
+│       │   └── middleware/{auth,error-handler,rate-limit,validator}.ts
 │       ├── modules/
-│       │   ├── accounts/routes.ts   # 账号 CRUD + 启停
-│       │   ├── auth/routes.ts       # 登录/登出/密码修改/用户管理
-│       │   ├── chat/routes.ts       # 会话/消息/标签/撤回/图片上传
-│       │   ├── config/routes.ts     # 系统配置 + 插件权限矩阵 + 云崽权限
-│       │   ├── external/routes.ts   # OpenAPI 对外接口（独立 Bearer 认证 + AppError 错误处理）
-│       │   ├── group/routes.ts      # 群管理（成员列表/禁言/踢人）
-│       │   ├── logs/routes.ts       # 系统日志查询
-│       │   ├── market/routes.ts     # 插件市场（索引/安装/更新/统计/日志）
-│       │   ├── onebot/
-│       │   │   ├── routes.ts        # OneBot 状态/连接/Token 管理 API
-│       │   │   ├── server.ts        # 反向 WS 服务端（initOneBotServer）
-│       │   │   ├── adapter.ts       # OneBot 消息适配（inbound message → 统一格式）
-│       │   │   ├── auth.ts          # OneBot Bearer Token 创建与验证（SHA-256 哈希存储）
-│       │   │   ├── state.ts         # OneBot 连接状态管理
-│       │   │   └── types.ts         # OneBot 类型定义
-│       │   ├── openapi/routes.ts    # OpenAPI Token 管理 CRUD（SHA-256 哈希存储）
-│       │   ├── platform/
-│       │   │   ├── routes.ts        # 平台状态/日志/连接/群组列表/联系人
-│       │   │   ├── gateway.ts       # Gateway 模块统一导出
-│       │   │   ├── gateway-core.ts  # QQ WebSocket Gateway 核心（connect/disconnect ）
-│       │   │   ├── gateway-message.ts # QQ 消息发送/撤回/图片上传
-│       │   │   ├── gateway-group.ts # QQ 群管理 API
-│       │   │   ├── gateway-channel.ts # QQ 频道管理 API
-│       │   │   ├── gateway-error.ts # Gateway 错误处理与重试
-│       │   │   ├── gateway-types.ts # Gateway 事件类型
-│       │   │   ├── gateway-utils.ts # Gateway 工具函数与常量
-│       │   │   └── unified-sender.ts # 统一消息发送（自动路由 QQ/OneBot）
-│       │   ├── plugins/routes.ts    # 插件管理（CRUD/热重载/源码编辑/上传/健康监控）
-│       │   ├── quickreply/routes.ts # 快捷回复管理
-│       │   ├── sse/routes.ts        # SSE 实时事件推送（含连接数广播）
-│       │   └── statistics/routes.ts # 统计快照（增量计数器优化）
-│       ├── __tests__/               # 单元测试目录
-│       │   ├── auth.test.ts         # 认证系统测试（9 用例）
-│       │   ├── store.test.ts        # 数据存储测试（7 用例）
-│       │   └── error-handler.test.ts # 错误中间件测试（9 用例）
-│       └── plugins/                 # 内置插件目录（.ts/.js/.py）
-│           ├── example-plugin.ts
-│           ├── example-plugin.py
-│           └── example-yunzai-plugin.ts
+│       │   ├── accounts/ auth/ chat/ config/ external/ group/ logs/
+│       │   ├── market/ openapi/ quickreply/ sse/ statistics/
+│       │   ├── onebot/{server,adapter,actions,auth,state,routes,types}.ts
+│       │   ├── platform/{gateway-*,unified-sender,routes}.ts
+│       │   ├── plugins/routes.ts
+│       │   └── yunzai/routes.ts     # 云崽运行时状态 API
+│       └── plugins/                 # 内置示例插件（.ts/.js/.py）
 │
 └── webui/
-    ├── package.json                 # @qqbot/webui, ESM
-    ├── tsconfig.json                # target: ES2020, module: ESNext, jsx: react-jsx
-    ├── vite.config.ts               # 端口 5175, 代理 /api→:3000, 分包策略
-    ├── tailwind.config.js           # CSS 变量主题, darkMode: 'class'
+    ├── vitest.config.ts
     └── src/
-        ├── App.tsx                  # 主应用: React Query + Auth + 路由（精简至 ~140 行）
-        ├── types.ts                 # 前端类型定义（与后端对应 + UI 专用类型）
-        ├── services/api.ts          # 统一 API 请求封装（JWT注入/401处理/超时/离线检测）
-        ├── lib/utils.ts             # cn() 类名合并, fmtTime() 时间格式化
-        ├── hooks/                   # 自定义 Hooks 目录
-        │   ├── useTheme.ts          # 深色/浅色主题切换
-        │   ├── useAccounts.ts       # 账号管理（CRUD + 启停）
-        │   ├── useChat.ts           # 聊天管理（会话/消息/发送）
-        │   ├── usePlatform.ts       # 平台管理（状态/日志/OneBot）
-        │   ├── usePlugins.ts        # 插件管理（CRUD + 配置）
-        │   ├── useOpenApi.ts        # OpenAPI Token 管理
-        │   ├── useConfig.ts         # 系统配置
-        │   ├── useStatistics.ts     # 统计快照
-        │   ├── useLogs.ts           # 系统日志
-        │   └── useNetworkStatus.ts  # 网络在线/离线状态检测
-        ├── contexts/AuthContext.tsx  # 认证状态管理（token/用户/强制改密）
-        ├── components/
-        │   ├── ErrorBoundary.tsx     # React 错误边界（Sonner Toast 通知 + 回退 UI）
-        │   ├── layout/
-        │   │   └── AppShell.tsx      # 完整应用布局（侧边栏/顶栏/移动导航/离线横幅/变更提示）
-        │   └── ui/                  # shadcn/ui 通用组件
-        │       ├── sidebar.tsx       # 桌面端侧边栏导航（可折叠）
-        │       ├── mobile-nav.tsx    # 移动端底部导航栏（5 个入口）
-        │       ├── mobile-header.tsx # 移动端顶部状态栏
-        │       ├── theme-toggle.tsx  # 主题切换按钮
-        │       ├── badge.tsx         # 状态徽章
-        │       └── skeleton.tsx      # 骨架屏组件（9种页面变体）
-        └── modules/                 # 页面模块（按功能目录组织）
-            ├── auth/                # LoginPage, ChangePasswordDialog
-            ├── home/                # HomePage（控制台仪表盘）
-            ├── accounts/            # AccountsPanel
-            ├── chat/                # ChatPanel, ChatView, ChatWindow (虚拟滚动)
-            ├── platform/            # PlatformPanel（QQ + OneBot）
-            ├── config/              # ConfigPanel, PluginPermissionTab
-            ├── logs/                # LogsPanel
-            ├── statistics/          # StatisticsPanel
-            ├── openapi/             # OpenApiPanel
-            └── plugins/             # PluginsPanel, PluginMarketTab, PluginMarketCard, PluginInstallDialog
+        ├── App.tsx  types.ts  types/segment.ts  test-setup.ts
+        ├── services/api.ts          # api() / apiUpload() / hasAuthToken()
+        ├── hooks/                   # 各域 hook + useApi.ts（配置中心专用）
+        ├── contexts/AuthContext.tsx
+        ├── components/{ErrorBoundary,layout/AppShell,ui/*}
+        └── modules/
+            ├── auth/ home/ accounts/ platform/ config/ logs/
+            ├── statistics/ openapi/ plugins/
+            ├── yunzai/YunzaiPanel.tsx           # 云崽兼容管理页
+            └── chat/
+                ├── ChatPanel  ConversationList  MessagePanel  GroupManagePanel
+                └── segments/MessageSegments.tsx # ★ 富媒体段渲染
 ```
-
----
 
 ## 常用命令
 
@@ -191,8 +136,10 @@ npm run dev -w backend
 npm run dev -w webui
 
 # === 测试 ===
-npm run test -w backend              # 运行后端单元测试 (vitest run)
-npm run test:watch -w backend        # 监听模式运行测试
+npm run test                         # 前后端全部（137 个用例）
+npm run test:backend                 # 后端 113 个
+npm run test:webui                   # 前端 24 个
+npm run test:watch -w backend        # 监听模式
 
 # === 代码质量 ===
 npm run lint                         # ESLint 检查
@@ -211,6 +158,25 @@ docker compose down                  # 停止所有服务
 ---
 
 ## 核心模块详解
+
+### 0. 统一消息段模型 `backend/src/core/message/`（★ 先读这个）
+
+全项目消息内容的唯一真相来源。QQ 官方与 OneBot 的入站消息都归一化成
+`MessageSegment[]`，出站时由各自的 sender 编排回平台格式。
+
+- `segment.ts` — 24 种段类型（text/image/record/video/file/at/reply/face/
+  markdown/keyboard/ark/embed/forward/node/json/xml/poke/share/location/music/
+  contact/dice/rps/shake/unknown）+ `seg.*` 构造器
+- `cq.ts` — `parseCQ` / `toCQ` / `toOneBotSegments` / `fromOneBotSegments`
+- `plain.ts` — `toPlainText`（展示层）、`toCommandText`（命令匹配，含云崽
+  `dealMsg` 的全角前缀归一化）、`toPreviewText`
+
+`Message.text` 由 `toPlainText(segments)` 生成，只用于预览与降级渲染；
+需要富媒体一律读 `segments`。旧数据没有 `segments` 时，`store` 加载会由
+`text` 反推出一个 text 段，因此下游可以无条件读。
+
+完整支持矩阵见 [`docs/MESSAGE_TYPES.md`](docs/MESSAGE_TYPES.md)。
+
 
 ### 1. 应用入口 `backend/src/core/app.ts`
 
@@ -421,27 +387,46 @@ type PluginContext = {
 
 ### 7. 云崽兼容层 `backend/src/core/yunzai/`
 
-**设计目标**: 让云崽插件（Yunzai-Bot 生态）无需修改即可在本平台运行。
+**设计目标**：把**未经修改**的 Yunzai 插件包整个目录放进
+`backend/yunzai/plugins/` 就能直接用。
 
-**关键函数** (来自 `yunzai/index.ts`):
+真实 Yunzai 插件靠**相对路径**引用框架
+（`import plugin from '../../../lib/plugins/plugin.js'`），
+所以必须在磁盘上物化出真实的目录布局 —— 注入 `globalThis.plugin` 是不够的。
 
-| 函数 | 说明 |
+**启动流程**：`ensureYunzaiRoot()` 幂等地创建 `<root>/lib/**` 垫片、
+`package.json`（`type: module` + `#yunzai` / `#miao` / `#miao.models` 子路径映射）、
+`config/{config,default_config}/*.yaml`。垫片读 `globalThis.__yunzaiRuntime`
+而不是 import 编译产物，这样源码模式（tsx）与编译模式行为一致，
+也不会产生第二份模块实例。
+
+| 模块 | 职责 |
 |------|------|
-| `initYunzaiGlobals(bot?)` | 注入全局对象: `Bot`, `segment`, `Handler`, `cfg`, `plugin`, `redis`(内存模拟), `logger`, `isMaster`, `isAdmin` |
-| `isYunzaiPlugin(module)` | 判断是否为云崽插件: 检查 `YunzaiPlugin` 实例 / `rule` 数组 / 原型链 |
-| `loadYunzaiPlugin(path, bot, event)` | 动态 import + 实例化云崽插件类 |
-| `convertYunzaiPlugin(plugin, bot)` | 转换云崽插件 → 内部格式 (rule→commands, handler→eventHandlers, task→cronJobs) |
-| `matchRule(message, rule)` | 正则规则匹配 |
-| `executePluginCommand(plugin, handler, event)` | 执行插件命令 |
-| `createYunzaiAdapter(botId, api)` | 创建完整云崽适配器 (Bot + 事件工厂 + 初始化) |
+| `bootstrap.ts` | 物化运行时根 + 发布 `__yunzaiRuntime` |
+| `paths.ts` | 目录解析，`YUNZAI_ROOT` 可覆盖 |
+| `event.ts` | `e` 对象，严格对齐官方 `dealMsg()` |
+| `bridge.ts` | 云崽 `segment` ⇄ 统一段模型（富媒体真正能发出去的关键） |
+| `renderer.ts` | art-template + puppeteer 出图，浏览器不可用时降级为文本 |
+| `redis.ts` | `REDIS_URL` 时接 ioredis，否则带 TTL 的内存实现 |
+| `common.ts` | `sleep` / `relpyPrivate` / `downFile` / `makeForwardMsg` |
+| `runtime.ts` | `Runtime` 类（`Runtime.init(e)`） |
+| `config.ts` | `cfg`，读真实 YAML，带 mtime 缓存 |
+| `handler.ts` | Handler 事件总线，加载时注册、卸载时清理 |
+| `plugin.ts` | `YunzaiPlugin` 基类（含 context 系统与 `renderImg`） |
 
-**全局 Redis 模拟**: 注入 `globalThis.redis` 提供完整的内存 Redis API (`get/set/del/exists/expire/ttl/keys/incr/decr/hset/hget/hgetall/hdel/lpush/rpush/lrange/llen`)
+**`e` 对象关键字段**（全部按官方语义）：
+`e.msg`（纯文本 + 前缀归一化 + 别名剥离）、`e.img`、`e.file`、
+`e.at`（被 @ 的 QQ 号，多个以最后一个为准）、`e.atBot`、`e.isMaster`、
+`e.source` / `e.getReply()`、`e.hasAlias`、`e.logText`。
+`e.reply(msg, quote, data)` 支持 `quote` / `data.at` / `data.recallMsg`。
 
-**全局 logger 模拟**: 注入 `globalThis.logger` 提供 `info/warn/error/debug/trace/mark` 及颜色标记方法
+**权限**：`rule.permission` 的 master / owner / admin / all 按官方
+`filtPermission` 语义校验。
 
----
+详见 [`docs/YUNZAI_MIGRATION.md`](docs/YUNZAI_MIGRATION.md)（含已知边界与排查手册）。
 
-### 6. QQ WebSocket Gateway `backend/src/modules/platform/gateway-core.ts`
+
+### 8. QQ WebSocket Gateway `backend/src/modules/platform/gateway-core.ts`
 
 **连接流程**:
 1. `connectGateway(accountId, forceRefreshToken?)` → 获取 AccessToken → 获取 Gateway URL → 建立 WebSocket
@@ -507,7 +492,7 @@ callOneBotAction(accountId, action, params?, timeoutMs?) → Promise<OneBotActio
 
 ---
 
-### 9. 插件市场 `backend/src/modules/market/routes.ts`
+### 11. 插件市场 `backend/src/modules/market/routes.ts`
 
 **API 端点** (公开，不需要 JWT 认证):
 
@@ -781,6 +766,9 @@ api<T>(path: string, init?: RequestInit): Promise<T>
 | `GET/POST /api/quickreplies` | 快捷回复管理 |
 | `GET /health` | 健康检查 |
 | `GET /ready` | 就绪检查 (MySQL+Redis 连通性) |
+| `GET /api/yunzai/status` | 云崽运行时状态（根目录/垫片/imports/渲染能力） |
+| `GET /api/yunzai/packages` | 云崽插件包列表（入口/apps/依赖/已加载插件） |
+| `GET /api/statistics/snapshot` | 统计快照（前端使用的路径） |
 | `GET /api-docs` | Swagger UI 交互式 API 文档 |
 | `GET /api-docs.json` | Swagger OpenAPI 3.0 JSON 规范 |
 
@@ -811,6 +799,10 @@ api<T>(path: string, init?: RequestInit): Promise<T>
 | `REDIS_URL` | — | Redis 连接串（可选持久化） |
 | `CORS_ORIGINS` | — | 生产 CORS 白名单（逗号分隔） |
 | `WEBUI_DIST` | `webui/dist` | 前端静态文件路径 |
+| `YUNZAI_ROOT` | `backend/yunzai` | 云崽运行时根目录 |
+| `REDIS_URL` | — | 设置后云崽 `redis` 接真实 Redis，否则用内存实现 |
+| `ONEBOT_MAX_PAYLOAD_MB` | `16` | OneBot 反向 WS 单帧上限（base64 图片会很大） |
+| `PUPPETEER_EXECUTABLE_PATH` | 自动探测 | 指定 Chromium 路径（渲染出图用） |
 | `NODE_ENV` | — | `production` 时托管静态文件 + 隐藏错误详情 + JWT 密钥安全检查 |
 
 ---
@@ -867,4 +859,29 @@ api<T>(path: string, init?: RequestInit): Promise<T>
 
 25. **强制改密后端拦截**: `authMiddleware` 内置 `requirePasswordChange` 检查，使用 `req.originalUrl.split('?')[0]` 匹配白名单路径（防止 `app.use('/api', authMiddleware)` 导致 `req.path` 缺少前缀的问题）。
 
-26. **Swagger 文档**: 通过 `swagger-jsdoc` + `swagger-ui-express` 在 `/api-docs` 提供交互式 API 文档，公开访问无需认证。
+26. **消息段模型是唯一真相来源**：新增消息内容一律构造 `MessageSegment[]`，
+    `Message.text` 只是由段生成的展示层文本。发送富媒体走
+    `sendPlatformSegments()` / `ctx.sendSegments()`，不要用 `toPlainText` 再发文本。
+
+27. **store 的索引不可绕过**：新增消息/会话必须走 `appendMessage()` /
+    `appendConversation()` / `recordOutboundMessage()`，直接 `messages.push()`
+    会让 `findMessagesByConversationId()` 返回过期结果。
+
+28. **撤回与引用用 `platformMessageId`**，不是本地 `Message.id`。
+
+29. **被动回复的 msg_seq**：唯一键是 `(msg_id, msg_seq)`，同一条消息回复多次
+    必须递增。`core/qqbot/msg-seq.ts` 已统一处理，新增发送入口记得接上。
+
+30. **`msg_type=7` 的 `content` 必须非空**（填一个空格）——
+    这是官方已知 bug，不要「顺手修掉」。
+
+31. **云崽插件目录**：`backend/yunzai/` 是启动时自动生成的运行时根，已 gitignore。
+    `lib/**` 每次启动覆盖写，不要手工修改；用户插件放 `backend/yunzai/plugins/`。
+
+32. **puppeteer 依赖**：Docker 镜像需要 Chromium 运行库。渲染不可用时会自动
+    降级为文本并在「云崽兼容」页显示，不会让进程崩溃。
+
+33. **前端段类型手动同步**：`webui/src/types/segment.ts` 与
+    `backend/src/core/message/segment.ts` 没有共享包，改一侧要同步另一侧。
+
+34. **Swagger 文档**: 通过 `swagger-jsdoc` + `swagger-ui-express` 在 `/api-docs` 提供交互式 API 文档，公开访问无需认证。
