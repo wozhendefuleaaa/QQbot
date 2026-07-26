@@ -17,6 +17,7 @@ import type {
   MarkdownPayload,
 } from './types.js';
 import { MessageType } from './types.js';
+import { nextMsgSeq } from './msg-seq.js';
 
 // ==================== 内部工具 ====================
 
@@ -112,7 +113,7 @@ export async function sendTextMessage(
   };
   if (msgId) {
     payload.msg_id = msgId;
-    payload.msg_seq = 1;
+    payload.msg_seq = nextMsgSeq(msgId);
   }
   return sendRequest(credentials, targetId, targetType, payload);
 }
@@ -136,7 +137,7 @@ export async function sendMarkdownMessage(
   };
   if (msgId) {
     payload.msg_id = msgId;
-    payload.msg_seq = 1;
+    payload.msg_seq = nextMsgSeq(msgId);
   }
   return sendRequest(credentials, targetId, targetType, payload);
 }
@@ -160,7 +161,7 @@ export async function sendArkMessage(
   };
   if (msgId) {
     payload.msg_id = msgId;
-    payload.msg_seq = 1;
+    payload.msg_seq = nextMsgSeq(msgId);
   }
   return sendRequest(credentials, targetId, targetType, payload);
 }
@@ -181,7 +182,7 @@ export async function sendEmbedMessage(
   };
   if (msgId) {
     payload.msg_id = msgId;
-    payload.msg_seq = 1;
+    payload.msg_seq = nextMsgSeq(msgId);
   }
   return sendRequest(credentials, targetId, targetType, payload);
 }
@@ -207,7 +208,7 @@ export async function sendKeyboardMessage(
   };
   if (msgId) {
     payload.msg_id = msgId;
-    payload.msg_seq = 1;
+    payload.msg_seq = nextMsgSeq(msgId);
   }
   return sendRequest(credentials, targetId, targetType, payload);
 }
@@ -232,7 +233,7 @@ export async function sendMarkdownWithKeyboard(
   };
   if (msgId) {
     payload.msg_id = msgId;
-    payload.msg_seq = 1;
+    payload.msg_seq = nextMsgSeq(msgId);
   }
   return sendRequest(credentials, targetId, targetType, payload);
 }
@@ -246,12 +247,20 @@ export async function sendMediaMessage(
   credentials: BotCredentials,
   targetId: string,
   fileInfo: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
+  msgId?: string
 ): Promise<SendMessageResponse> {
   const payload: SendMessageRequest = {
     msg_type: MessageType.MEDIA,
+    // 官方已知 bug：msg_type=7 时 content 仍必须非空，约定填一个空格。
+    // 文档 send-receive/send.md 明确写了这一点，不要"顺手修掉"。
+    content: ' ',
     media: { file_info: fileInfo },
   };
+  if (msgId) {
+    payload.msg_id = msgId;
+    payload.msg_seq = nextMsgSeq(msgId);
+  }
   return sendRequest(credentials, targetId, targetType, payload);
 }
 

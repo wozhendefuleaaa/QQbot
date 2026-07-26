@@ -1,5 +1,6 @@
 import { Plugin, PluginConfig, MessageEvent, CommandDefinition, CommandPermission } from './plugin-types.js';
 import { addSystemLog, appConfig, platformStatus } from './store.js';
+import type { NoticeEvent, RequestEvent } from '../types.js';
 import {
   pluginConfig, loadedPlugins, sharedYunzaiBot, commandCooldowns, setHelpCommandCache,
   createPluginContext, buildYunzaiMessageEvent
@@ -151,14 +152,49 @@ async function handleCommand(
   return false;
 }
 
-export async function dispatchMessage(message: import('../types.js').Message, peerId?: string, peerType?: 'user' | 'group', inboundMsgId?: string): Promise<boolean> {
-  const isGroup = peerType === 'group' || message.conversationId.includes('_group_');
-  const senderId = peerId || (message.direction === 'in' ? message.conversationId.split('_').pop() || '' : '');
+export type DispatchOptions = {
+  /** 会话对端 ID（群号 / openid） */
+  peerId?: string;
+  peerType?: 'user' | 'group' | 'channel';
+  /** 入站消息 ID，被动回复要用 */
+  inboundMsgId?: string;
+  /** 群聊中的实际发送者。缺省时回退到 peerId（旧行为） */
+  senderId?: string;
+  senderName?: string;
+  guildId?: string;
+};
+
+/**
+ * 分发一条入站消息给插件系统。
+ *
+ * 旧签名是 `(message, peerId, peerType, inboundMsgId)` 的位置参数形式，
+ * 且把 `senderId` 直接设成 `peerId` —— 群聊里这等于把群号当发送者，
+ * 插件永远拿不到真实发言人。
+ */
+export async function dispatchMessage(
+  message: import('../types.js').Message,
+  options: DispatchOptions = {}
+): Promise<boolean> {
+  const { peerId, peerType, inboundMsgId, guildId } = options;
+  const isGroup =
+    peerType === 'group' || peerType === 'channel' || message.conversationId.includes('_group_');
+
+  const senderId =
+    options.senderId ||
+    message.senderId ||
+    (isGroup ? '' : peerId || '') ||
+    (message.direction === 'in' ? message.conversationId.split('_').pop() || '' : '');
 
   const event: MessageEvent = {
-    message, isGroup, senderId,
-    groupId: isGroup ? (peerId || message.conversationId.split('_')[1]) : undefined,
-    senderName: senderId
+    message,
+    isGroup,
+    senderId,
+    groupId: isGroup ? peerId || message.conversationId.split('_')[1] : undefined,
+    senderName: options.senderName || message.senderName || senderId,
+    peerType: peerType || (isGroup ? 'group' : 'user'),
+    guildId,
+    segments: message.segments,
+    inboundMsgId
   };
 
   if (isGroup && !pluginConfig.allowGroup) return false;
@@ -187,11 +223,13 @@ export async function dispatchMessage(message: import('../types.js').Message, pe
       id: inboundMsgId || message.id,
       content: message.text,
       group_id: isGroup ? (peerId || event.groupId || '') : undefined,
-      channel_id: undefined, guild_id: undefined,
+      channel_id: peerType === 'channel' ? peerId : undefined,
+      guild_id: guildId,
       group_name: isGroup ? `群聊${peerId || event.groupId || ''}` : undefined,
-      author: { id: senderId, username: senderId, avatar: '' },
-      member: isGroup ? { nick: senderId, roles: [] } : undefined,
-      mentions: []
+      author: { id: senderId, username: event.senderName || senderId, avatar: '' },
+      member: isGroup ? { nick: event.senderName || senderId, roles: [] } : undefined,
+      mentions: [],
+      segments: message.segments
     },
     currentAccountId || 'default',
     async (targetId, targetType, text, msgId) => {
@@ -242,3 +280,63 @@ export function cleanupCooldowns(): void {
 }
 
 setInterval(cleanupCooldowns, 600000);
+// ==================== 通知 / 请求事件通道 ====================
+
+/**
+ * 分发通知类事件（进群、退群、撤回、戳一戳、消息审核…）。
+ *
+ * 引入之前，这类事件在 QQ 侧被当成聊天消息写进会话列表，在 OneBot 侧
+ * 则被 `server.ts` 直接丢弃（只处理 `post_type === 'message'`）。
+ */
+export async function dispatchNotice(notice: NoticeEvent): Promise<boolean> {
+  const sortedPlugins = Array.from(loadedPlugins.values())
+    .filter((p) => p.enabled !== false)
+    .filter((p) => !isPluginDisabled(p.id, notice.accountId || null, notice.groupId))
+    .sort((a, b) => (a.priority || 100) - (b.priority || 100));
+
+  sharedYunzaiBot.emit('notice', notice);
+  sharedYunzaiBot.emit(`notice.${notice.noticeType}`, notice);
+
+  for (const plugin of sortedPlugins) {
+    if (!plugin.onNotice) continue;
+    try {
+      const ctx = createPluginContext(plugin.id, {
+        accountId: notice.accountId || undefined,
+        targetId: notice.groupId || notice.userId || '',
+        targetType: notice.groupId ? 'group' : 'user'
+      });
+      const handled = await plugin.onNotice(notice, ctx);
+      if (handled === true) return true;
+    } catch (error) {
+      addSystemLog('ERROR', 'plugin', `插件处理通知事件失败: ${plugin.id} - ${error}`);
+    }
+  }
+  return false;
+}
+
+/** 分发请求类事件（加好友 / 加群） */
+export async function dispatchRequest(request: RequestEvent): Promise<boolean> {
+  const sortedPlugins = Array.from(loadedPlugins.values())
+    .filter((p) => p.enabled !== false)
+    .filter((p) => !isPluginDisabled(p.id, request.accountId || null, request.groupId))
+    .sort((a, b) => (a.priority || 100) - (b.priority || 100));
+
+  sharedYunzaiBot.emit('request', request);
+  sharedYunzaiBot.emit(`request.${request.requestType}`, request);
+
+  for (const plugin of sortedPlugins) {
+    if (!plugin.onRequest) continue;
+    try {
+      const ctx = createPluginContext(plugin.id, {
+        accountId: request.accountId || undefined,
+        targetId: request.groupId || request.userId || '',
+        targetType: request.groupId ? 'group' : 'user'
+      });
+      const handled = await plugin.onRequest(request, ctx);
+      if (handled === true) return true;
+    } catch (error) {
+      addSystemLog('ERROR', 'plugin', `插件处理请求事件失败: ${plugin.id} - ${error}`);
+    }
+  }
+  return false;
+}

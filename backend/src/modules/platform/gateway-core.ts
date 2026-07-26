@@ -1,4 +1,4 @@
-import { BotAccount, Message } from '../../types.js';
+import { BotAccount, Message, NoticeEvent } from '../../types.js';
 import WebSocket from 'ws';
 import {
   accounts,
@@ -14,9 +14,10 @@ import {
 } from '../../core/store.js';
 import { broadcastNewMessage, broadcastPlatformStatus } from '../sse/routes.js';
 import { OP_RECONNECT, OP_INVALID_SESSION, OP_HELLO, OP_HEARTBEAT_ACK, DEFAULT_INTENTS, GatewayPayload, GatewayHelloData, calculateReconnectDelay } from './gateway-utils.js';
-import { parseInboundEvent, safePayloadSnippet, firstNonEmptyString } from './gateway-utils.js';
+import { safePayloadSnippet, firstNonEmptyString } from './gateway-utils.js';
 import { trySendToQQ, recordMsgIdTimestamp } from './gateway-message.js';
 import { parseGatewayEvent, extractSessionId } from '../../core/qqbot/index.js';
+import { ackInteraction } from '../../core/qqbot/interaction.js';
 
 /** Gateway session_id (用于 RESUME) */
 let gatewaySessionId: string | null = null;
@@ -231,10 +232,39 @@ async function handleGatewayMessage(raw: WebSocket.RawData): Promise<void> {
         return;
       }
 
-      // 先尝试使用新版 SDK 的事件解析器（支持全部事件类型）
-      const sdkParsed = parseGatewayEvent(payload as import('../../core/qqbot/types.js').GatewayPayload);
-      // 回退到旧版解析器
-      const parsed = sdkParsed || parseInboundEvent(payload);
+      const parsed = parseGatewayEvent(payload as import('../../core/qqbot/types.js').GatewayPayload);
+
+      // 互动事件必须在 3 秒内回执，否则客户端一直转圈
+      if (parsed?.interactionId) {
+        const account = accounts.find((a) => a.id === platformStatus.connectedAccountId);
+        if (account) {
+          void ackInteraction(
+            { appId: account.appId, appSecret: account.appSecret },
+            parsed.interactionId
+          ).catch((error: unknown) => {
+            addPlatformLog('WARN', `互动回执失败: ${error instanceof Error ? error.message : String(error)}`);
+          });
+        }
+      }
+
+      // 通知类事件走 notice 通道，不写进会话列表
+      if (parsed?.notice) {
+        const { dispatchNotice } = await import('../../core/plugin-manager.js');
+        addPlatformLog('INFO', `收到通知事件 ${payload.t}: ${parsed.content}`);
+        await dispatchNotice({
+          id: payload.id || `notice_${Date.now()}`,
+          accountId: platformStatus.connectedAccountId || '',
+          noticeType: parsed.notice.noticeType as NoticeEvent['noticeType'],
+          subType: parsed.notice.subType,
+          groupId: parsed.notice.groupId,
+          userId: parsed.notice.userId,
+          operatorId: parsed.notice.operatorId,
+          messageId: parsed.notice.messageId,
+          createdAt: new Date().toISOString(),
+          raw: parsed.rawPayload
+        });
+        return;
+      }
 
       if (parsed?.shouldRecord) {
         // 记录 msg_id 时间戳，用于后续回复时判断是否过期
@@ -242,10 +272,17 @@ async function handleGatewayMessage(raw: WebSocket.RawData): Promise<void> {
           recordMsgIdTimestamp(parsed.inboundMsgId);
         }
 
-        const peerType = (parsed.peerType === 'channel' ? 'group' : parsed.peerType) as 'user' | 'group';
-        const saved = ensureConversationForInbound(parsed.peerId, parsed.content, peerType, {
+        const saved = ensureConversationForInbound(parsed.peerId, parsed.content, parsed.peerType, {
           peerName: parsed.peerName,
-          inboundMsgId: parsed.inboundMsgId
+          inboundMsgId: parsed.inboundMsgId,
+          segments: parsed.segments,
+          senderId: parsed.senderId,
+          senderName: parsed.senderName,
+          platformMessageId: parsed.inboundMsgId ?? null,
+          replyTo: parsed.segments.find((s) => s.type === 'reply')?.id,
+          mentionedUsers: parsed.segments
+            .filter((s): s is Extract<typeof s, { type: 'at' }> => s.type === 'at')
+            .map((s) => s.qq)
         });
 
         addPlatformLog(
@@ -256,38 +293,44 @@ async function handleGatewayMessage(raw: WebSocket.RawData): Promise<void> {
         // 分发消息给插件系统处理
         if (saved) {
           const { dispatchMessage } = await import('../../core/plugin-manager.js');
-          // 直接构造消息对象，避免依赖 messages 数组
           const inboundMsg: Message = {
             id: saved.messageId,
             accountId: saved.accountId,
             conversationId: saved.conversationId,
             direction: 'in',
             text: parsed.content,
-            createdAt: new Date().toISOString()
+            segments: parsed.segments,
+            createdAt: new Date().toISOString(),
+            platformMessageId: parsed.inboundMsgId ?? null,
+            senderId: parsed.senderId,
+            senderName: parsed.senderName
           };
           // 使用 peerOpenId（QQ API 要求 openid），如果没有则回退到 peerId
           const targetId = parsed.peerOpenId || parsed.peerId;
-          // 传入 inboundMsgId 用于被动回复
           const inboundMsgId = parsed.inboundMsgId || undefined;
-          addPlatformLog('INFO', `分发消息到插件系统: text="${parsed.content.slice(0, 50)}" targetId=${targetId} peerType=${peerType} msgId=${inboundMsgId || 'none'}`);
-          // 传递额外的发送信息：targetId (openid)、peerType 和 inboundMsgId
-          await dispatchMessage(inboundMsg, targetId, peerType, inboundMsgId);
-          
-          // 通过 SSE 广播新消息到前端
+          addPlatformLog('INFO', `分发消息到插件系统: text="${parsed.content.slice(0, 50)}" targetId=${targetId} peerType=${parsed.peerType} msgId=${inboundMsgId || 'none'}`);
+          await dispatchMessage(inboundMsg, {
+            peerId: targetId,
+            peerType: parsed.peerType,
+            inboundMsgId,
+            senderId: parsed.senderId,
+            senderName: parsed.senderName,
+            guildId: parsed.guildId
+          });
+
           broadcastNewMessage(saved.conversationId, inboundMsg);
         }
       } else {
         const d = payload.d as Record<string, unknown> | undefined;
         const eventId = firstNonEmptyString(d?.id as string, payload.id);
         const isInboundLike = payload.t.includes('MESSAGE') || payload.t === 'INTERACTION_CREATE';
-        if (isInboundLike) {
+        if (isInboundLike && !parsed) {
           const rawSnippet = safePayloadSnippet(payload.d);
           addPlatformLog(
             'WARN',
             `收到事件 ${payload.t}${eventId ? ` id=${eventId}` : ''} 但未命中解析规则，raw=${rawSnippet}`
           );
         } else {
-          // 非消息事件（GUILD_*, CHANNEL_*, MEMBER_*, REACTION_*, FORUM_*, AUDIO_* 等）
           addPlatformLog('INFO', `收到事件 ${payload.t}${eventId ? ` id=${eventId}` : ''}`);
         }
       }

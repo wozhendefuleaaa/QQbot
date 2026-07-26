@@ -1,4 +1,5 @@
 import { BotAccount } from '../../types.js';
+import { nextMsgSeq } from '../../core/qqbot/msg-seq.js';
 import { addPlatformLog } from '../../core/store.js';
 import { qqAuthPrefix, qqGatewayApiBase, qqMessageApiTemplate } from '../../core/store.js';
 
@@ -185,7 +186,7 @@ export async function trySendToQQ(
   text: string,
   msgId?: string,
   targetType: 'user' | 'group' | 'channel' | 'dms' = 'user'
-): Promise<{ mode: 'platform' }> {
+): Promise<{ mode: 'platform'; id: string | null; timestamp: number | null }> {
   // 等待发送槽位
   await sendRateLimiter.waitForSlot();
 
@@ -216,9 +217,11 @@ export async function trySendToQQ(
   }
 
   const payloadCandidates: Record<string, unknown>[] = [];
+  // msg_seq 必须是「同一 msg_id 下」的递增序号。旧实现用随机数，
+  // 违反官方 (msg_id, msg_seq) 唯一键语义，多条回复会被平台丢弃。
   const basePayload: Record<string, unknown> = {
     msg_type: 0,
-    msg_seq: Math.floor(Math.random() * 900000) + 100000,
+    ...(useMsgId ? { msg_seq: nextMsgSeq(msgId) } : {}),
     content: text
   };
 
@@ -250,11 +253,15 @@ export async function trySendToQQ(
       });
 
       if (res.ok) {
+        // 响应体带平台消息 ID，撤回和引用都要用它 —— 旧实现直接丢弃了
+        const body = (await res.json().catch(() => null)) as
+          | { id?: string; timestamp?: number }
+          | null;
         addPlatformLog(
           'INFO',
-          `消息已投递到 QQ 平台: target=${targetId} type=${targetType}${useMsgId && msgId ? ` reply_msg_id=${msgId}` : ''}（账号：${account.name}，payload#${i + 1}）`
+          `消息已投递到 QQ 平台: target=${targetId} type=${targetType}${useMsgId && msgId ? ` reply_msg_id=${msgId}` : ''} msg=${body?.id || '-'}（账号：${account.name}，payload#${i + 1}）`
         );
-        return { mode: 'platform' };
+        return { mode: 'platform', id: body?.id ?? null, timestamp: body?.timestamp ?? null };
       }
 
       const detail = await res.text().catch(() => '');

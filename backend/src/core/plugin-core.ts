@@ -2,8 +2,9 @@ import { existsSync, promises as fs } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { Plugin, PluginContext, PluginConfig, MessageEvent, CommandDefinition } from './plugin-types.js';
-import { addSystemLog, plugins as pluginRegistry, savePluginsToDisk, accounts, platformStatus, conversations, messages } from './store.js';
-import { sendTextMessage, sendPlatformMarkdown, sendPlatformKeyboard, sendPlatformMarkdownWithKeyboard } from '../modules/platform/unified-sender.js';
+import { addSystemLog, plugins as pluginRegistry, savePluginsToDisk, accounts, platformStatus, conversations, recordOutboundMessage } from './store.js';
+import { sendTextMessage, sendPlatformMarkdown, sendPlatformKeyboard, sendPlatformMarkdownWithKeyboard, sendPlatformSegments } from '../modules/platform/unified-sender.js';
+import { toPlainText } from './message/index.js';
 import { broadcastNewMessage } from '../modules/sse/routes.js';
 import { Message } from '../types.js';
 import { initYunzaiGlobals, createYunzaiBot, createYunzaiEvent } from './yunzai/index.js';
@@ -145,12 +146,7 @@ export function createPluginContext(
       c => c.accountId === accountId && c.peerId === finalTargetId && c.peerType === finalTargetType
     );
     if (conv) {
-      const outboundMsg: Message = {
-        id: `plugin-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        accountId, conversationId: conv.id, direction: 'out', text,
-        createdAt: new Date().toISOString(), status: 'sent'
-      };
-      messages.push(outboundMsg);
+      const outboundMsg = recordOutboundMessage(accountId, conv.id, text, { status: 'sent' });
       broadcastNewMessage(conv.id, outboundMsg);
     }
   };
@@ -197,6 +193,33 @@ export function createPluginContext(
       const account = accounts.find(a => a.id === accountId);
       if (!account) { addSystemLog('WARN', 'plugin', `[${pluginId}] 未找到账号`); return; }
       await sendPlatformMarkdownWithKeyboard(account, t.id, markdown, keyboard, replyInfo?.msgId, t.type);
+    },
+
+    sendSegments: async (targetId, targetType, segments, options) => {
+      const t = resolveTarget(targetId, targetType === 'channel' ? 'group' : targetType);
+      if (!accountId) { addSystemLog('WARN', 'plugin', `[${pluginId}] 平台未连接`); return; }
+      const account = accounts.find(a => a.id === accountId);
+      if (!account) { addSystemLog('WARN', 'plugin', `[${pluginId}] 未找到账号`); return; }
+      if (!t.id) throw new Error('未指定发送目标');
+
+      // quote=true 表示引用原消息；否则仍会带 msgId 走被动回复（不引用）
+      const replyMsgId = options?.replyMsgId ?? replyInfo?.msgId;
+      const result = await sendPlatformSegments(account, t.id, segments, {
+        targetType: targetType === 'channel' ? 'channel' : t.type,
+        replyMsgId,
+      });
+
+      const conv = conversations.find(
+        c => c.accountId === accountId && c.peerId === t.id && c.peerType === t.type
+      );
+      if (conv) {
+        const outboundMsg = recordOutboundMessage(accountId, conv.id, toPlainText(segments), {
+          segments,
+          status: result.success ? 'sent' : 'failed',
+          platformMessageId: result.platformMessageId,
+        });
+        broadcastNewMessage(conv.id, outboundMsg);
+      }
     },
 
     reply: async (text) => {

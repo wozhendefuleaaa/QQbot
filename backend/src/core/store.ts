@@ -7,7 +7,9 @@ import {
   Conversation,
   LogLevel,
   Message,
+  MessageSegment,
   OpenApiToken,
+  PeerType,
   PlatformLog,
   PlatformStatus,
   PluginInfo,
@@ -291,7 +293,15 @@ export async function loadChatDataFromDisk() {
       messages.splice(
         0,
         messages.length,
-        ...parsedMessages.filter((x) => x?.id && x?.accountId && x?.conversationId)
+        ...parsedMessages
+          .filter((x) => x?.id && x?.accountId && x?.conversationId)
+          // 段模型引入之前的历史消息只有 text，这里就地补出一个 text 段，
+          // 这样下游可以无条件读 segments，不需要单独的数据迁移脚本。
+          .map((m) =>
+            m.segments
+              ? m
+              : { ...m, segments: m.text ? [{ type: 'text' as const, text: m.text }] : [] }
+          )
       );
     }
 
@@ -425,71 +435,122 @@ function trimMessagesIfNeeded(): void {
 
 export { trimMessagesIfNeeded };
 
-export function recordOutboundMessage(accountId: string, conversationId: string, text: string): Message {
-  const msg: Message = {
-    id: id('msg'),
-    accountId,
-    conversationId,
-    direction: 'out',
-    text,
-    createdAt: nowIso()
-  };
+/**
+ * 把消息追加进内存存储，并同步维护 `messagesByConversationId` 索引。
+ *
+ * 所有新增消息都必须走这里。此前 `modules/chat/routes.ts` 直接 `messages.push()`
+ * 而不更新索引，`findMessagesByConversationId()` 会一直返回过期结果，
+ * 直到下一次 `rebuildIndexes()`。
+ */
+export function appendMessage(msg: Message): Message {
   messages.push(msg);
-  statsOutboundCount++;
-  if (!messagesByConversationId.has(conversationId)) {
-    messagesByConversationId.set(conversationId, []);
+  if (msg.direction === 'in') statsInboundCount++;
+  else statsOutboundCount++;
+  if (!messagesByConversationId.has(msg.conversationId)) {
+    messagesByConversationId.set(msg.conversationId, []);
   }
-  messagesByConversationId.get(conversationId)!.push(msg);
+  messagesByConversationId.get(msg.conversationId)!.push(msg);
   trimMessagesIfNeeded();
   scheduleSaveChatDataToDisk();
   return msg;
 }
 
+/** 新建会话并同步维护 `conversationById` 索引 */
+export function appendConversation(conv: Conversation): Conversation {
+  conversations.unshift(conv);
+  conversationById.set(conv.id, conv);
+  scheduleSaveChatDataToDisk();
+  return conv;
+}
+
+export type OutboundMessageInput = {
+  segments?: MessageSegment[];
+  status?: Message['status'];
+  platformMessageId?: string | null;
+  replyTo?: string;
+  mentionedUsers?: string[];
+};
+
+export function recordOutboundMessage(
+  accountId: string,
+  conversationId: string,
+  text: string,
+  extra: OutboundMessageInput = {}
+): Message {
+  const segments = extra.segments ?? (text ? [{ type: 'text' as const, text }] : []);
+  return appendMessage({
+    id: id('msg'),
+    accountId,
+    conversationId,
+    direction: 'out',
+    text,
+    segments,
+    createdAt: nowIso(),
+    status: extra.status,
+    platformMessageId: extra.platformMessageId ?? null,
+    replyTo: extra.replyTo,
+    mentionedUsers: extra.mentionedUsers
+  });
+}
+
+export type InboundMessageOptions = {
+  peerName?: string;
+  inboundMsgId?: string | null;
+  /** 结构化内容；缺省时由 `content` 反推为单个 text 段 */
+  segments?: MessageSegment[];
+  /** 群聊中的实际发送者 */
+  senderId?: string;
+  senderName?: string;
+  platformMessageId?: string | null;
+  replyTo?: string;
+  mentionedUsers?: string[];
+};
+
 export function ensureConversationForInboundByAccount(
   accountId: string,
   peerId: string,
   content: string,
-  peerType: 'user' | 'group' = 'user',
-  options?: { peerName?: string; inboundMsgId?: string | null }
+  peerType: PeerType = 'user',
+  options?: InboundMessageOptions
 ) {
   let conv = conversations.find(
     (c) => c.accountId === accountId && c.peerId === peerId && c.peerType === peerType
   );
   if (!conv) {
-    conv = {
+    const label = peerType === 'group' ? '群聊' : peerType === 'channel' ? '频道' : '用户';
+    conv = appendConversation({
       id: id('conv'),
       accountId,
       peerId,
       peerType,
-      peerName: options?.peerName || `${peerType === 'group' ? '群聊' : '用户'} ${peerId}`,
+      peerName: options?.peerName || `${label} ${peerId}`,
       lastMessage: '',
       lastInboundMsgId: null,
       updatedAt: nowIso()
-    };
-    conversations.unshift(conv);
-    conversationById.set(conv.id, conv);
+    });
   }
 
   if (options?.peerName) {
     conv.peerName = options.peerName;
   }
 
-  const msg: Message = {
+  const segments = options?.segments ?? (content ? [{ type: 'text' as const, text: content }] : []);
+
+  const msg = appendMessage({
     id: id('msg'),
     accountId,
     conversationId: conv.id,
     direction: 'in',
     text: content,
-    createdAt: nowIso()
-  };
+    segments,
+    createdAt: nowIso(),
+    platformMessageId: options?.platformMessageId ?? options?.inboundMsgId ?? null,
+    senderId: options?.senderId,
+    senderName: options?.senderName,
+    replyTo: options?.replyTo,
+    mentionedUsers: options?.mentionedUsers
+  });
 
-  messages.push(msg);
-  statsInboundCount++;
-  if (!messagesByConversationId.has(msg.conversationId)) {
-    messagesByConversationId.set(msg.conversationId, []);
-  }
-  messagesByConversationId.get(msg.conversationId)!.push(msg);
-  trimMessagesIfNeeded();
   conv.lastMessage = content;
   conv.lastInboundMsgId = options?.inboundMsgId || conv.lastInboundMsgId || null;
   conv.updatedAt = nowIso();
@@ -506,8 +567,8 @@ export function ensureConversationForInboundByAccount(
 export function ensureConversationForInbound(
   peerId: string,
   content: string,
-  peerType: 'user' | 'group' = 'user',
-  options?: { peerName?: string; inboundMsgId?: string | null }
+  peerType: PeerType = 'user',
+  options?: InboundMessageOptions
 ) {
   const accountId = platformStatus.connectedAccountId || accounts.find((a) => a.status === 'ONLINE')?.id || accounts[0]?.id;
   if (!accountId) return null;

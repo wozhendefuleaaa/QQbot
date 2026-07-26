@@ -13,6 +13,13 @@ import {
 } from '../../core/qqbot/index.js';
 import type { KeyboardPayload } from '../../core/qqbot/types.js';
 import { MessageBuilder } from '../../core/qqbot/segment.js';
+import { sendSegmentsToQQ, type QQTargetType } from '../../core/qqbot/send-segments.js';
+import {
+  toOneBotSegments,
+  toPlainText,
+  type MessageSegment,
+} from '../../core/message/index.js';
+import { readFile } from 'fs/promises';
 
 export type UnifiedSendResult = {
   mode: 'qq_official' | 'onebot_v11';
@@ -73,13 +80,16 @@ export async function sendTextMessage(
   targetType: 'user' | 'group' | 'channel' | 'dms' = 'user'
 ): Promise<UnifiedSendResult> {
   if (getPlatformType(account) === 'onebot_v11') {
-    const params: Record<string, unknown> = targetType === 'group'
-      ? { group_id: targetId, message: text }
-      : { user_id: targetId, message: text };
+    // 引用回复必须构造 reply 段。旧实现设置的是 `auto_escape`，
+    // 那是控制 CQ 码转义的开关，跟引用毫无关系 —— 所以 OneBot 上
+    // 引用回复从来没生效过。
+    const message: Array<{ type: string; data: Record<string, unknown> }> = [];
+    if (replyMessageId) message.push({ type: 'reply', data: { id: replyMessageId } });
+    message.push({ type: 'text', data: { text } });
 
-    if (replyMessageId) {
-      params.auto_escape = false;
-    }
+    const params: Record<string, unknown> = targetType === 'group'
+      ? { group_id: targetId, message }
+      : { user_id: targetId, message };
 
     const action = targetType === 'group' ? 'send_group_msg' : 'send_private_msg';
     const response = await callOneBotAction(account.id, action, params);
@@ -92,10 +102,10 @@ export async function sendTextMessage(
     return { mode: 'onebot_v11', platformMessageId };
   }
 
-  await trySendToQQ(account, targetId, text, replyMessageId, targetType);
+  const result = await trySendToQQ(account, targetId, text, replyMessageId, targetType);
   return {
     mode: 'qq_official',
-    platformMessageId: null,
+    platformMessageId: result.id,
   };
 }
 
@@ -402,5 +412,118 @@ export async function sendPlatformMarkdownWithKeyboard(
   } catch (error: any) {
     addPlatformLog('ERROR', `Markdown+键盘消息发送失败: ${error?.message}`);
     return { success: false };
+  }
+}
+
+// ==================== 段消息统一发送 ====================
+
+export type SendSegmentsResult = {
+  mode: 'qq_official' | 'onebot_v11';
+  success: boolean;
+  platformMessageId: string | null;
+  /** 目标平台无法表达的段类型 */
+  unsupported: string[];
+};
+
+/** 允许插件读取本地文件用于上传，限制在 plugins 目录之外的绝对路径也放行（由插件自负） */
+async function readLocalFileSafe(file: string): Promise<Buffer | null> {
+  try {
+    return await readFile(file.replace(/^file:\/\//, ''));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 发送结构化消息段 —— 富媒体的唯一正确出口。
+ *
+ * QQ 官方：由 `sendSegmentsToQQ` 编排成多次 API 调用（媒体先上传拿 file_info）。
+ * OneBot：一次 `send_group_msg` / `send_private_msg`，message 为段数组。
+ *
+ * 此前不存在这条路径，所有富媒体最终都被 `segmentToText()` 压成
+ * `[图片:https://…]` 之类的字面文本发出去。
+ */
+export async function sendPlatformSegments(
+  account: BotAccount,
+  targetId: string,
+  segments: MessageSegment[],
+  options: {
+    targetType?: 'user' | 'group' | 'channel' | 'dm';
+    replyMsgId?: string;
+    eventId?: string;
+  } = {}
+): Promise<SendSegmentsResult> {
+  const targetType = options.targetType ?? 'user';
+
+  if (!segments.length) {
+    return { mode: getPlatformType(account), success: true, platformMessageId: null, unsupported: [] };
+  }
+
+  if (getPlatformType(account) === 'onebot_v11') {
+    const message = toOneBotSegments(
+      options.replyMsgId && !segments.some((s) => s.type === 'reply')
+        ? [{ type: 'reply' as const, id: options.replyMsgId }, ...segments]
+        : segments
+    );
+
+    // QQ 官方独有的段在 OneBot 侧没有对应表示，降级成文本追加
+    const unsupported = segments
+      .filter((s) => ['markdown', 'keyboard', 'ark', 'embed'].includes(s.type))
+      .map((s) => s.type);
+    if (unsupported.length) {
+      const fallbackText = toPlainText(segments.filter((s) => unsupported.includes(s.type)));
+      if (fallbackText) message.push({ type: 'text', data: { text: fallbackText } });
+    }
+
+    if (!message.length) {
+      return { mode: 'onebot_v11', success: true, platformMessageId: null, unsupported };
+    }
+
+    const action = targetType === 'group' ? 'send_group_msg' : 'send_private_msg';
+    const params: Record<string, unknown> =
+      targetType === 'group' ? { group_id: targetId, message } : { user_id: targetId, message };
+
+    const response = await callOneBotAction(account.id, action, params);
+    if (response.status !== 'ok') {
+      addPlatformLog('ERROR', `OneBot 段消息发送失败: ${response.msg || response.wording || action}`);
+      return { mode: 'onebot_v11', success: false, platformMessageId: null, unsupported };
+    }
+
+    return {
+      mode: 'onebot_v11',
+      success: true,
+      platformMessageId: extractOneBotMessageId(response.data),
+      unsupported: Array.from(new Set(unsupported)),
+    };
+  }
+
+  try {
+    const result = await sendSegmentsToQQ(
+      { appId: account.appId, appSecret: account.appSecret },
+      targetId,
+      targetType as QQTargetType,
+      segments,
+      { msgId: options.replyMsgId, eventId: options.eventId, readLocalFile: readLocalFileSafe }
+    );
+
+    if (result.unsupported.length) {
+      addPlatformLog(
+        'WARN',
+        `QQ 官方不支持以下消息段，已降级为文本: ${result.unsupported.join(', ')}`
+      );
+    }
+
+    return {
+      mode: 'qq_official',
+      success: result.messageIds.length > 0,
+      platformMessageId: result.platformMessageId,
+      unsupported: result.unsupported,
+    };
+  } catch (error) {
+    addPlatformLog(
+      'ERROR',
+      `QQ 段消息发送失败: ${error instanceof Error ? error.message : String(error)}`
+    );
+    return { mode: 'qq_official', success: false, platformMessageId: null, unsupported: [] };
   }
 }

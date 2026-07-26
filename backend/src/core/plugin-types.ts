@@ -1,4 +1,5 @@
-import { Message } from '../types.js';
+import { Message, NoticeEvent, RequestEvent } from '../types.js';
+import type { MessageSegment } from './message/segment.js';
 import type { MarkdownPayload, ArkPayload, EmbedPayload, KeyboardPayload } from './qqbot/types.js';
 
 /**
@@ -55,6 +56,18 @@ export type PluginContext = {
   /** 获取当前连接的账号ID */
   getConnectedAccountId: () => string | null;
 
+  /**
+   * 发送结构化消息段。
+   * 这是唯一能真正发出图片/语音/视频/文件/合并转发的接口——
+   * `sendMessage` 只发纯文本。
+   */
+  sendSegments: (
+    targetId: string,
+    targetType: 'user' | 'group' | 'channel',
+    segments: MessageSegment[],
+    options?: { replyMsgId?: string; quote?: boolean }
+  ) => Promise<void>;
+
   /** 获取原始消息事件 */
   getMessageEvent: () => MessageEvent;
 };
@@ -64,7 +77,7 @@ export type PluginContext = {
  */
 export type MessageEvent = {
   message: Message;
-  /** 是否为群消息 */
+  /** 是否为群消息（频道消息也算群维度） */
   isGroup: boolean;
   /** 发送者ID */
   senderId: string;
@@ -72,7 +85,21 @@ export type MessageEvent = {
   senderName?: string;
   /** 群ID（如果是群消息） */
   groupId?: string;
+  /** 对端类型，区分群 / 频道 / 私聊 */
+  peerType?: 'user' | 'group' | 'channel';
+  /** 频道场景的 guild id */
+  guildId?: string;
+  /** 结构化消息内容；等价于 `message.segments` */
+  segments?: MessageSegment[];
+  /** 入站消息 ID，被动回复要用 */
+  inboundMsgId?: string;
 };
+
+/** 通知类事件（进群/退群/撤回/戳一戳…） */
+export type PluginNoticeEvent = NoticeEvent;
+
+/** 请求类事件（加好友/加群） */
+export type PluginRequestEvent = RequestEvent;
 
 /**
  * 命令权限级别
@@ -144,6 +171,12 @@ export type Plugin = {
     event: string;
     handler: (event: MessageEvent, ctx: PluginContext) => Promise<boolean | void>;
   }[];
+
+  /** 通知事件处理器（进群/退群/撤回/戳一戳…） */
+  onNotice?: (event: PluginNoticeEvent, ctx: PluginContext) => Promise<boolean | void>;
+
+  /** 请求事件处理器（加好友/加群） */
+  onRequest?: (event: PluginRequestEvent, ctx: PluginContext) => Promise<boolean | void>;
 
   /** 清理回调，用于移除运行时注册内容 */
   dispose?: () => Promise<void> | void;
