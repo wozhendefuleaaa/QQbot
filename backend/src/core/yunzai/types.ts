@@ -221,7 +221,8 @@ export interface YunzaiRule {
   atBot?: boolean;
   prefix?: boolean | string[];
   fnc: string;
-  permission?: 'master' | 'admin' | 'all';
+  /** 权限级别，对齐官方 filtPermission：master 主人 / owner 群主 / admin 群管理 / all 所有人 */
+  permission?: 'master' | 'owner' | 'admin' | 'all';
   describe?: string;
   log?: boolean;
   event?: string;
