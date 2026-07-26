@@ -25,7 +25,7 @@ import {
   SystemLog,
   QuickReply,
   PluginPermissionMatrix,
-  YunzaiPermissionConfig
+  YunzaiPermissionConfig,
 } from '../types';
 
 // Query Keys
@@ -115,7 +115,7 @@ export function useAddGroupToMatrix() {
         {
           method: 'POST',
           body: JSON.stringify({ groupId }),
-        }
+        },
       ),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: pluginPermissionKeys.matrix(variables.accountId) });
@@ -133,7 +133,7 @@ export function useRemoveGroupFromMatrix() {
         `/api/config/plugin-permissions/${accountId}/groups/${encodeURIComponent(groupId)}`,
         {
           method: 'DELETE',
-        }
+        },
       ),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: pluginPermissionKeys.matrix(variables.accountId) });
@@ -162,7 +162,7 @@ export function useTogglePluginPermission() {
         {
           method: 'PATCH',
           body: JSON.stringify({ groupId, pluginId, disabled }),
-        }
+        },
       ),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: pluginPermissionKeys.matrix(variables.accountId) });
@@ -193,9 +193,9 @@ export function useBatchTogglePluginPermission() {
             {
               method: 'PATCH',
               body: JSON.stringify({ groupId, pluginId, disabled }),
-            }
-          )
-        )
+            },
+          ),
+        ),
       );
     },
     onSuccess: (_, variables) => {
@@ -233,9 +233,12 @@ export function useRemoveYunzaiMaster() {
 
   return useMutation({
     mutationFn: (userId: string) =>
-      api<{ ok: boolean; data: YunzaiPermissionConfig }>(`/api/config/yunzai-permission/master/${encodeURIComponent(userId)}`, {
-        method: 'DELETE',
-      }),
+      api<{ ok: boolean; data: YunzaiPermissionConfig }>(
+        `/api/config/yunzai-permission/master/${encodeURIComponent(userId)}`,
+        {
+          method: 'DELETE',
+        },
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['yunzaiPermission'] });
       queryClient.invalidateQueries({ queryKey: queryKeys.config });
@@ -264,9 +267,12 @@ export function useRemoveYunzaiAdmin() {
 
   return useMutation({
     mutationFn: (userId: string) =>
-      api<{ ok: boolean; data: YunzaiPermissionConfig }>(`/api/config/yunzai-permission/admin/${encodeURIComponent(userId)}`, {
-        method: 'DELETE',
-      }),
+      api<{ ok: boolean; data: YunzaiPermissionConfig }>(
+        `/api/config/yunzai-permission/admin/${encodeURIComponent(userId)}`,
+        {
+          method: 'DELETE',
+        },
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['yunzaiPermission'] });
       queryClient.invalidateQueries({ queryKey: queryKeys.config });

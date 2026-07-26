@@ -1,4 +1,11 @@
-export type { MessageSegment, MessageSegmentType, KeyboardRow, KeyboardButton, ForwardNode, ArkKV } from './types/segment';
+export type {
+  MessageSegment,
+  MessageSegmentType,
+  KeyboardRow,
+  KeyboardButton,
+  ForwardNode,
+  ArkKV,
+} from './types/segment';
 export { resolveMediaSrc, formatFileSize, formatDuration } from './types/segment';
 import type { MessageSegment } from './types/segment';
 
@@ -140,15 +147,15 @@ export type OneBotCreateTokenResponse = {
 
 // 插件权限矩阵 - 按机器人账号存储
 export type PluginPermissionMatrix = {
-  accountId: string;                    // 机器人账号ID
-  groups: string[];                     // 群组ID列表 (包含 'private' 表示私聊)
-  disabledPlugins: Record<string, string[]>;  // key: groupId, value: 禁用的插件ID列表
+  accountId: string; // 机器人账号ID
+  groups: string[]; // 群组ID列表 (包含 'private' 表示私聊)
+  disabledPlugins: Record<string, string[]>; // key: groupId, value: 禁用的插件ID列表
 };
 
 // 云崽权限配置
 export type YunzaiPermissionConfig = {
-  masterIds: string[];   // 主人ID列表
-  adminIds: string[];    // 管理员ID列表
+  masterIds: string[]; // 主人ID列表
+  adminIds: string[]; // 管理员ID列表
 };
 
 export type AppConfig = {
@@ -157,7 +164,7 @@ export type AppConfig = {
   allowOpenApi: boolean;
   defaultIntent: number;
   // 插件权限矩阵配置 - 按机器人账号索引
-  pluginPermissions: Record<string, PluginPermissionMatrix>;  // key: accountId
+  pluginPermissions: Record<string, PluginPermissionMatrix>; // key: accountId
   // 云崽权限配置
   yunzaiPermission?: YunzaiPermissionConfig;
   updatedAt: string;

@@ -68,9 +68,7 @@ describe('AccountsPanel', () => {
 
     expect(screen.getByText('测试账号')).toBeInTheDocument();
 
-    const toggle = screen
-      .getAllByRole('button')
-      .find((b) => /启动|停止/.test(b.textContent || ''));
+    const toggle = screen.getAllByRole('button').find((b) => /启动|停止/.test(b.textContent || ''));
     expect(toggle).toBeDefined();
     fireEvent.click(toggle!);
     expect(props.onToggleAccount).toHaveBeenCalled();

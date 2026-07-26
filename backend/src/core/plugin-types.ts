@@ -9,23 +9,23 @@ export type PluginContext = {
   /** 发送文本消息到指定目标 */
   sendMessage: (targetId: string, targetType: 'user' | 'group', text: string) => Promise<void>;
 
-  /** 
+  /**
    * 发送富文本消息 (支持 MessageBuilder 链式构建)
-   * 
+   *
    * @example
    * ctx.sendRichMessage(targetId, targetType, b => b.text('Hello ').at(userId))
    */
   sendRichMessage: (
     targetId: string,
     targetType: 'user' | 'group',
-    builder: (b: unknown) => unknown
+    builder: (b: unknown) => unknown,
   ) => Promise<void>;
 
   /** 发送 Markdown 消息 */
   sendMarkdown: (
     targetId: string,
     targetType: 'user' | 'group',
-    markdown: MarkdownPayload
+    markdown: MarkdownPayload,
   ) => Promise<void>;
 
   /** 发送键盘按钮消息（可附带文本） */
@@ -33,7 +33,7 @@ export type PluginContext = {
     targetId: string,
     targetType: 'user' | 'group',
     keyboard: KeyboardPayload,
-    content?: string
+    content?: string,
   ) => Promise<void>;
 
   /** 发送 Markdown + 键盘组合消息 */
@@ -41,10 +41,10 @@ export type PluginContext = {
     targetId: string,
     targetType: 'user' | 'group',
     markdown: MarkdownPayload,
-    keyboard: KeyboardPayload
+    keyboard: KeyboardPayload,
   ) => Promise<void>;
 
-  /** 
+  /**
    * 回复消息（自动处理 msg_id）
    * 会自动引用原始消息进行回复
    */
@@ -65,7 +65,7 @@ export type PluginContext = {
     targetId: string,
     targetType: 'user' | 'group' | 'channel',
     segments: MessageSegment[],
-    options?: { replyMsgId?: string; quote?: boolean }
+    options?: { replyMsgId?: string; quote?: boolean },
   ) => Promise<void>;
 
   /** 获取原始消息事件 */
@@ -146,7 +146,11 @@ export type CommandDefinition = {
    * 返回 string 会被自动发送；返回 false 表示未处理（配合 passthroughOnFalse
    * 可继续传给后面的插件）；返回 void/true 表示已处理。
    */
-  handler: (args: string[], event: MessageEvent, ctx: PluginContext) => Promise<string | boolean | void>;
+  handler: (
+    args: string[],
+    event: MessageEvent,
+    ctx: PluginContext,
+  ) => Promise<string | boolean | void>;
 };
 
 /**

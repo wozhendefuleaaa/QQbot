@@ -43,7 +43,10 @@ export function usePlugins() {
 
   const savePluginSourceMutation = useMutation({
     mutationFn: (data: { pluginId: string; content: string }) =>
-      api(`/api/plugins/${data.pluginId}/source`, { method: 'PUT', body: JSON.stringify({ content: data.content }) }),
+      api(`/api/plugins/${data.pluginId}/source`, {
+        method: 'PUT',
+        body: JSON.stringify({ content: data.content }),
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plugins'] }),
   });
 

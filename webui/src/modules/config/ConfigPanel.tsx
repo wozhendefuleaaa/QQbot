@@ -1,6 +1,12 @@
 import { FormEvent, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { toast } from 'sonner';
-import { AppConfig, PluginPermissionMatrix, BotAccount, PluginInfo, YunzaiPermissionConfig } from '../../types';
+import {
+  AppConfig,
+  PluginPermissionMatrix,
+  BotAccount,
+  PluginInfo,
+  YunzaiPermissionConfig,
+} from '../../types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -40,7 +46,7 @@ type Props = {
 // 防抖函数
 function debounce<Args extends unknown[]>(
   fn: (...args: Args) => void,
-  delay: number
+  delay: number,
 ): (...args: Args) => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   return (...args: Args) => {
@@ -64,7 +70,11 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
   const groupSelectorRef = useRef<HTMLDivElement>(null);
 
   // 权限矩阵相关 hooks
-  const { data: currentMatrix, isLoading: matrixLoading, error: matrixError } = usePluginPermissionMatrix(selectedAccountId);
+  const {
+    data: currentMatrix,
+    isLoading: matrixLoading,
+    error: matrixError,
+  } = usePluginPermissionMatrix(selectedAccountId);
   const addGroupMutation = useAddGroupToMatrix();
   const removeGroupMutation = useRemoveGroupFromMatrix();
   const togglePluginMutation = useTogglePluginPermission();
@@ -97,30 +107,34 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
     const groupMap = new Map<string, GroupInfo>();
 
     // 添加私聊选项
-    groupMap.set(PRIVATE_CHAT_ID, { id: PRIVATE_CHAT_ID, name: PRIVATE_CHAT_LABEL, type: 'private' });
+    groupMap.set(PRIVATE_CHAT_ID, {
+      id: PRIVATE_CHAT_ID,
+      name: PRIVATE_CHAT_LABEL,
+      type: 'private',
+    });
 
     // 从 contacts API 获取的群组列表中提取
     if (contactsData?.groups) {
       // 获取当前选中账号的群组
-      const accountGroups = contactsData.groups.find(g => g.accountId === selectedAccountId);
+      const accountGroups = contactsData.groups.find((g) => g.accountId === selectedAccountId);
       if (accountGroups) {
-        accountGroups.groups.forEach(g => {
+        accountGroups.groups.forEach((g) => {
           groupMap.set(g.id, {
             id: g.id,
             name: g.name || g.id,
-            type: 'group'
+            type: 'group',
           });
         });
       }
-      
+
       // 同时添加所有账号的群组（供选择）
-      contactsData.groups.forEach(accountGroups => {
-        accountGroups.groups.forEach(g => {
+      contactsData.groups.forEach((accountGroups) => {
+        accountGroups.groups.forEach((g) => {
           if (!groupMap.has(g.id)) {
             groupMap.set(g.id, {
               id: g.id,
               name: g.name || g.id,
-              type: 'group'
+              type: 'group',
             });
           }
         });
@@ -135,31 +149,33 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
     if (!groupSearch.trim()) return availableGroups;
 
     const search = groupSearch.toLowerCase();
-    return availableGroups.filter(g =>
-      g.id.toLowerCase().includes(search) ||
-      g.name.toLowerCase().includes(search)
+    return availableGroups.filter(
+      (g) => g.id.toLowerCase().includes(search) || g.name.toLowerCase().includes(search),
     );
   }, [availableGroups, groupSearch]);
 
   // 添加群组
-  const addGroup = useCallback(async (groupId: string) => {
-    if (!selectedAccountId || !groupId.trim()) return false;
+  const addGroup = useCallback(
+    async (groupId: string) => {
+      if (!selectedAccountId || !groupId.trim()) return false;
 
-    // 检查是否已添加
-    if (currentMatrix?.groups.includes(groupId)) {
-      toast.warning('该群组已添加');
-      return false;
-    }
+      // 检查是否已添加
+      if (currentMatrix?.groups.includes(groupId)) {
+        toast.warning('该群组已添加');
+        return false;
+      }
 
-    try {
-      await addGroupMutation.mutateAsync({ accountId: selectedAccountId, groupId });
-      toast.success('群组添加成功');
-      return true;
-    } catch (error) {
-      toast.error(`添加群组失败: ${(error as Error).message}`);
-      return false;
-    }
-  }, [selectedAccountId, currentMatrix, addGroupMutation]);
+      try {
+        await addGroupMutation.mutateAsync({ accountId: selectedAccountId, groupId });
+        toast.success('群组添加成功');
+        return true;
+      } catch (error) {
+        toast.error(`添加群组失败: ${(error as Error).message}`);
+        return false;
+      }
+    },
+    [selectedAccountId, currentMatrix, addGroupMutation],
+  );
 
   // 从下拉列表选择群组
   const handleSelectGroup = async (groupId: string) => {
@@ -199,25 +215,28 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
       debounce((groupId: string, pluginId: string, currentlyDisabled: boolean) => {
         if (!selectedAccountId) return;
 
-        togglePluginMutation.mutate({
-          accountId: selectedAccountId,
-          groupId,
-          pluginId,
-          disabled: !currentlyDisabled,
-        }, {
-          onError: (error) => {
-            toast.error(`切换插件状态失败: ${(error as Error).message}`);
+        togglePluginMutation.mutate(
+          {
+            accountId: selectedAccountId,
+            groupId,
+            pluginId,
+            disabled: !currentlyDisabled,
           },
-        });
+          {
+            onError: (error) => {
+              toast.error(`切换插件状态失败: ${(error as Error).message}`);
+            },
+          },
+        );
       }, 300),
-    [selectedAccountId, togglePluginMutation]
+    [selectedAccountId, togglePluginMutation],
   );
 
   // 批量切换插件状态
   const handleBatchToggle = async (groupId: string, disabled: boolean) => {
     if (!selectedAccountId) return;
 
-    const pluginIds = plugins.map(p => p.id);
+    const pluginIds = plugins.map((p) => p.id);
     if (pluginIds.length === 0) {
       toast.warning('没有可操作的插件');
       return;
@@ -246,7 +265,7 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
   // 获取群组显示名称
   const getGroupDisplayName = (groupId: string): string => {
     if (groupId === PRIVATE_CHAT_ID) return PRIVATE_CHAT_LABEL;
-    const group = availableGroups.find(g => g.id === groupId);
+    const group = availableGroups.find((g) => g.id === groupId);
     return group?.name || `群:${groupId}`;
   };
 
@@ -318,7 +337,9 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
           <form onSubmit={handleSave} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-200">控制台名称</label>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                  控制台名称
+                </label>
                 <Input
                   value={config.webName}
                   onChange={(e) => onChange({ ...config, webName: e.target.value })}
@@ -327,7 +348,9 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-200">系统公告</label>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                  系统公告
+                </label>
                 <Input
                   value={config.notice}
                   onChange={(e) => onChange({ ...config, notice: e.target.value })}
@@ -335,12 +358,16 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-200">默认 Intents</label>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                  默认 Intents
+                </label>
                 <Input
                   type="number"
                   min={0}
                   value={config.defaultIntent}
-                  onChange={(e) => onChange({ ...config, defaultIntent: Number(e.target.value || 0) })}
+                  onChange={(e) =>
+                    onChange({ ...config, defaultIntent: Number(e.target.value || 0) })
+                  }
                   required
                   placeholder="请输入默认 Intents"
                 />
@@ -355,7 +382,10 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
                 onChange={(e) => onChange({ ...config, allowOpenApi: e.target.checked })}
                 className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500"
               />
-              <label htmlFor="allowOpenApi" className="text-sm font-medium cursor-pointer text-gray-700 dark:text-gray-200">
+              <label
+                htmlFor="allowOpenApi"
+                className="text-sm font-medium cursor-pointer text-gray-700 dark:text-gray-200"
+              >
                 启用 OpenAPI
               </label>
             </div>
@@ -377,16 +407,18 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
         </CardHeader>
         <CardContent className="space-y-6">
           {yunzaiLoading ? (
-            <div className="text-center py-4 text-gray-500 dark:text-gray-400">
-              加载中...
-            </div>
+            <div className="text-center py-4 text-gray-500 dark:text-gray-400">加载中...</div>
           ) : (
             <>
               {/* 主人配置 */}
               <div className="space-y-3">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-200">主人列表</label>
-                <p className="text-xs text-gray-500 dark:text-gray-400">主人拥有最高权限，可以使用所有云崽插件功能</p>
-                
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                  主人列表
+                </label>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  主人拥有最高权限，可以使用所有云崽插件功能
+                </p>
+
                 {/* 添加主人 */}
                 <div className="flex gap-2">
                   <Input
@@ -431,9 +463,13 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
 
               {/* 管理员配置 */}
               <div className="space-y-3">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-200">管理员列表</label>
-                <p className="text-xs text-gray-500 dark:text-gray-400">管理员可以使用大部分云崽插件功能（除主人专属功能外）</p>
-                
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                  管理员列表
+                </label>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  管理员可以使用大部分云崽插件功能（除主人专属功能外）
+                </p>
+
                 {/* 添加管理员 */}
                 <div className="flex gap-2">
                   <Input
@@ -492,7 +528,9 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
           {/* 选择机器人账号 */}
           <div className="flex items-center gap-4">
             <div className="space-y-2 flex-1">
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-200">选择机器人账号</label>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                选择机器人账号
+              </label>
               <select
                 className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500"
                 value={selectedAccountId}
@@ -500,7 +538,7 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
                 aria-label="选择机器人账号"
               >
                 <option value="">请选择账号</option>
-                {accounts.map(account => (
+                {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
                     {account.name} ({account.appId})
                   </option>
@@ -513,7 +551,9 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
             <>
               {/* 添加群组 - 混合模式：手动输入 + 搜索选择 */}
               <div className="space-y-3">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-200">添加群组/私聊</label>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                  添加群组/私聊
+                </label>
 
                 {/* 手动输入区域 */}
                 <div className="flex gap-2">
@@ -556,9 +596,11 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
                       aria-label="群组列表"
                     >
                       {filteredGroups.length === 0 ? (
-                        <div className="px-3 py-2 text-gray-500 dark:text-gray-400 text-sm">无匹配结果</div>
+                        <div className="px-3 py-2 text-gray-500 dark:text-gray-400 text-sm">
+                          无匹配结果
+                        </div>
                       ) : (
-                        filteredGroups.map(group => {
+                        filteredGroups.map((group) => {
                           const isAdded = currentMatrix.groups.includes(group.id);
                           return (
                             <div
@@ -575,17 +617,25 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
                             >
                               <div className="flex items-center gap-2">
                                 {group.type === 'private' ? (
-                                  <span className="text-blue-500" aria-hidden="true">👤</span>
+                                  <span className="text-blue-500" aria-hidden="true">
+                                    👤
+                                  </span>
                                 ) : (
-                                  <span className="text-green-500" aria-hidden="true">👥</span>
+                                  <span className="text-green-500" aria-hidden="true">
+                                    👥
+                                  </span>
                                 )}
                                 <span className="font-medium">{group.name}</span>
                                 {group.id !== PRIVATE_CHAT_ID && (
-                                  <span className="text-xs text-gray-400 dark:text-gray-500">({group.id})</span>
+                                  <span className="text-xs text-gray-400 dark:text-gray-500">
+                                    ({group.id})
+                                  </span>
                                 )}
                               </div>
                               {isAdded && (
-                                <span className="text-xs text-gray-400 dark:text-gray-500">已添加</span>
+                                <span className="text-xs text-gray-400 dark:text-gray-500">
+                                  已添加
+                                </span>
                               )}
                             </div>
                           );
@@ -596,7 +646,8 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
                 </div>
 
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  提示：可以直接输入群组ID添加，也可以从现有会话中选择。输入 "{PRIVATE_CHAT_ID}" 可添加私聊权限。
+                  提示：可以直接输入群组ID添加，也可以从现有会话中选择。输入 "{PRIVATE_CHAT_ID}"
+                  可添加私聊权限。
                 </p>
               </div>
 
@@ -606,11 +657,18 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
                   <table className="w-full text-sm" aria-label="插件权限矩阵表格">
                     <thead>
                       <tr className="bg-gray-50 dark:bg-gray-800">
-                        <th scope="col" className="px-4 py-3 text-left font-medium border-b border-gray-200 dark:border-gray-700 sticky left-0 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200">
+                        <th
+                          scope="col"
+                          className="px-4 py-3 text-left font-medium border-b border-gray-200 dark:border-gray-700 sticky left-0 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200"
+                        >
                           群组
                         </th>
-                        {plugins.map(plugin => (
-                          <th key={plugin.id} scope="col" className="px-3 py-3 text-center font-medium border-b border-gray-200 dark:border-gray-700 min-w-[100px] text-gray-700 dark:text-gray-200">
+                        {plugins.map((plugin) => (
+                          <th
+                            key={plugin.id}
+                            scope="col"
+                            className="px-3 py-3 text-center font-medium border-b border-gray-200 dark:border-gray-700 min-w-[100px] text-gray-700 dark:text-gray-200"
+                          >
                             <div className="flex flex-col items-center">
                               <span className="truncate max-w-[80px]" title={plugin.name}>
                                 {plugin.name}
@@ -618,32 +676,40 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
                             </div>
                           </th>
                         ))}
-                        <th scope="col" className="px-4 py-3 text-center font-medium border-b border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200">
+                        <th
+                          scope="col"
+                          className="px-4 py-3 text-center font-medium border-b border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200"
+                        >
                           操作
                         </th>
                       </tr>
                     </thead>
                     <tbody>
-                      {currentMatrix.groups.map(groupId => (
+                      {currentMatrix.groups.map((groupId) => (
                         <tr key={groupId} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
                           <td className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 font-medium sticky left-0 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100">
                             {groupId === PRIVATE_CHAT_ID ? (
-                              <span className="text-blue-600 dark:text-blue-400">👤 {PRIVATE_CHAT_LABEL}</span>
-                            ) : (
-                              <span>
-                                👥 {getGroupDisplayName(groupId)}
+                              <span className="text-blue-600 dark:text-blue-400">
+                                👤 {PRIVATE_CHAT_LABEL}
                               </span>
+                            ) : (
+                              <span>👥 {getGroupDisplayName(groupId)}</span>
                             )}
                           </td>
-                          {plugins.map(plugin => {
+                          {plugins.map((plugin) => {
                             const disabled = isPluginDisabled(groupId, plugin.id);
                             return (
-                              <td key={plugin.id} className="px-3 py-3 text-center border-b border-gray-200 dark:border-gray-700">
+                              <td
+                                key={plugin.id}
+                                className="px-3 py-3 text-center border-b border-gray-200 dark:border-gray-700"
+                              >
                                 <label className="inline-flex items-center justify-center cursor-pointer">
                                   <input
                                     type="checkbox"
                                     checked={disabled}
-                                    onChange={() => handleTogglePlugin(groupId, plugin.id, disabled)}
+                                    onChange={() =>
+                                      handleTogglePlugin(groupId, plugin.id, disabled)
+                                    }
                                     className="h-5 w-5 rounded border-gray-300 dark:border-gray-600 text-red-600 focus:ring-red-500 dark:bg-gray-700"
                                     aria-label={`${getGroupDisplayName(groupId)} - ${plugin.name}: ${disabled ? '已禁用' : '已启用'}`}
                                   />
@@ -698,11 +764,20 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
               {/* 图例说明 */}
               <div className="flex items-center gap-6 text-sm text-gray-600 dark:text-gray-400">
                 <div className="flex items-center gap-2">
-                  <input type="checkbox" checked disabled className="h-4 w-4 rounded border-gray-300 dark:border-gray-600" />
+                  <input
+                    type="checkbox"
+                    checked
+                    disabled
+                    className="h-4 w-4 rounded border-gray-300 dark:border-gray-600"
+                  />
                   <span>禁用插件</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <input type="checkbox" disabled className="h-4 w-4 rounded border-gray-300 dark:border-gray-600" />
+                  <input
+                    type="checkbox"
+                    disabled
+                    className="h-4 w-4 rounded border-gray-300 dark:border-gray-600"
+                  />
                   <span>启用插件</span>
                 </div>
               </div>
@@ -744,19 +819,28 @@ export function ConfigPanel({ config, onChange, onSave }: Props) {
 
       {/* 删除确认对话框 */}
       {groupToDelete && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" role="dialog" aria-modal="true" aria-labelledby="delete-dialog-title">
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-dialog-title"
+        >
           <div className="bg-white dark:bg-gray-800 rounded-lg p-6 max-w-sm w-full mx-4 shadow-xl">
-            <h3 id="delete-dialog-title" className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
+            <h3
+              id="delete-dialog-title"
+              className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2"
+            >
               确认删除
             </h3>
             <p className="text-gray-600 dark:text-gray-400 mb-4">
-              确定要删除群组 "{groupToDelete === PRIVATE_CHAT_ID ? PRIVATE_CHAT_LABEL : getGroupDisplayName(groupToDelete)}" 的权限配置吗？此操作不可撤销。
+              确定要删除群组 "
+              {groupToDelete === PRIVATE_CHAT_ID
+                ? PRIVATE_CHAT_LABEL
+                : getGroupDisplayName(groupToDelete)}
+              " 的权限配置吗？此操作不可撤销。
             </p>
             <div className="flex justify-end gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => setGroupToDelete(null)}
-              >
+              <Button variant="secondary" onClick={() => setGroupToDelete(null)}>
                 取消
               </Button>
               <Button

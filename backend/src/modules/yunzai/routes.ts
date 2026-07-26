@@ -129,7 +129,7 @@ export function registerYunzaiRoutes(app: Express) {
         // 渲染能力探测会尝试启动浏览器，失败时不抛异常
         rendererAvailable: await isRendererAvailable(),
       });
-    })
+    }),
   );
 
   /**
@@ -178,14 +178,12 @@ export function registerYunzaiRoutes(app: Express) {
           entryFile: await resolveEntry(packageDir),
           appFiles: await collectAppFiles(path.join(packageDir, 'apps'), packageDir),
           // 加载器用 `<包名>_<导出名>` 作为插件 id
-          loadedPluginIds: loaded
-            .filter((p) => p.id.startsWith(`${entry.name}_`))
-            .map((p) => p.id),
+          loadedPluginIds: loaded.filter((p) => p.id.startsWith(`${entry.name}_`)).map((p) => p.id),
           hasResources: existsSync(path.join(packageDir, 'resources')),
         });
       }
 
       res.json({ items });
-    })
+    }),
   );
 }

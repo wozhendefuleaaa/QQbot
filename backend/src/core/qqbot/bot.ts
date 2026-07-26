@@ -1,12 +1,12 @@
 /**
  * QQBot 客户端核心类
- * 
+ *
  * 参考 qq-official-bot + OpenClaw 设计模式：
  * - Bot → Service → Client 多层架构
  * - 多账号隔离 (每个账号独立 Gateway + Token缓存)
  * - 回声循环防护 (跟踪出站消息引用)
  * - 消息管道 (入站队列 + 合并 + 优先级)
- * 
+ *
  * 用法：
  *   const bot = new QQBot({ appId, appSecret })
  *   bot.on('message.group', async (event) => {
@@ -101,7 +101,7 @@ export class BotMessageEvent {
 
   /** 快速 Markdown 回复 */
   async replyMarkdown(
-    markdown: import('./types.js').MarkdownPayload
+    markdown: import('./types.js').MarkdownPayload,
   ): Promise<SendMessageResponse | null> {
     return this.bot.sendReplyMarkdown(this, markdown);
   }
@@ -160,10 +160,7 @@ export class QQBot extends EventEmitter {
       this.accounts.set(acc.id, acc);
     }
     this.defaultIntents =
-      options.defaultIntents ||
-      DEFAULT_INTENTS |
-        Intent.GROUP_AND_C2C_EVENT |
-        Intent.INTERACTION;
+      options.defaultIntents || DEFAULT_INTENTS | Intent.GROUP_AND_C2C_EVENT | Intent.INTERACTION;
     this.echoLoopPrevention = options.echoLoopPrevention !== false;
     this.log = options.log || ((_l, _m) => {});
   }
@@ -244,7 +241,7 @@ export class QQBot extends EventEmitter {
     targetId: string,
     text: string,
     targetType: 'user' | 'group' = 'user',
-    replyMsgId?: string
+    replyMsgId?: string,
   ): Promise<SendMessageResponse | null> {
     const account = this.accounts.get(accountId);
     if (!account) throw new Error(`账号 ${accountId} 不存在`);
@@ -254,7 +251,7 @@ export class QQBot extends EventEmitter {
       targetId,
       targetType,
       text,
-      replyMsgId
+      replyMsgId,
     );
 
     this.trackOutbound(accountId, result.id);
@@ -266,7 +263,7 @@ export class QQBot extends EventEmitter {
     accountId: string,
     targetId: string,
     targetType: 'user' | 'group',
-    builder: MessageBuilder
+    builder: MessageBuilder,
   ): Promise<SendMessageResponse | null> {
     const account = this.accounts.get(accountId);
     if (!account) throw new Error(`账号 ${accountId} 不存在`);
@@ -282,7 +279,7 @@ export class QQBot extends EventEmitter {
         targetId,
         request.markdown!,
         request.msg_id,
-        targetType
+        targetType,
       );
     } else if (request.msg_type === 7) {
       // 媒体
@@ -291,7 +288,7 @@ export class QQBot extends EventEmitter {
         account.credentials,
         targetId,
         request.media!.file_info,
-        targetType
+        targetType,
       );
     } else {
       // 文本 (可能带 keyboard)
@@ -300,7 +297,7 @@ export class QQBot extends EventEmitter {
         targetId,
         targetType,
         request.content || '',
-        request.msg_id
+        request.msg_id,
       );
     }
 
@@ -309,10 +306,7 @@ export class QQBot extends EventEmitter {
   }
 
   /** 回复消息事件 */
-  async sendReply(
-    event: BotMessageEvent,
-    text: string
-  ): Promise<SendMessageResponse | null> {
+  async sendReply(event: BotMessageEvent, text: string): Promise<SendMessageResponse | null> {
     if (!this.beforeReply(event)) return null;
 
     const account = this.getAccountByEvent(event);
@@ -320,15 +314,15 @@ export class QQBot extends EventEmitter {
       account?.id || '',
       event.parsed.peerOpenId || event.parsed.peerId,
       text,
-      (event.parsed.peerType === 'channel' ? 'group' : event.parsed.peerType),
-      event.parsed.inboundMsgId
+      event.parsed.peerType === 'channel' ? 'group' : event.parsed.peerType,
+      event.parsed.inboundMsgId,
     );
   }
 
   /** 使用构建器回复 */
   async sendReplyWith(
     event: BotMessageEvent,
-    builder: MessageBuilder
+    builder: MessageBuilder,
   ): Promise<SendMessageResponse | null> {
     if (!this.beforeReply(event)) return null;
 
@@ -343,15 +337,15 @@ export class QQBot extends EventEmitter {
     return this.sendMessage(
       account.id,
       event.parsed.peerOpenId || event.parsed.peerId,
-      event.parsed.peerType === 'channel' ? 'group' : event.parsed.peerType as 'user' | 'group',
-      builder
+      event.parsed.peerType === 'channel' ? 'group' : (event.parsed.peerType as 'user' | 'group'),
+      builder,
     );
   }
 
   /** 回复 Markdown 消息 */
   async sendReplyMarkdown(
     event: BotMessageEvent,
-    markdown: import('./types.js').MarkdownPayload
+    markdown: import('./types.js').MarkdownPayload,
   ): Promise<SendMessageResponse | null> {
     if (!this.beforeReply(event)) return null;
 
@@ -363,7 +357,7 @@ export class QQBot extends EventEmitter {
       event.parsed.peerOpenId || event.parsed.peerId,
       markdown,
       event.parsed.inboundMsgId,
-      event.parsed.peerType === 'channel' ? 'group' : event.parsed.peerType
+      event.parsed.peerType === 'channel' ? 'group' : event.parsed.peerType,
     );
   }
 
@@ -371,8 +365,7 @@ export class QQBot extends EventEmitter {
 
   private createGateway(account: BotAccount): GatewayClient {
     const callbacks: GatewayCallbacks = {
-      onEvent: (payload: GatewayPayload) =>
-        this.handleGatewayEvent(account.id, payload),
+      onEvent: (payload: GatewayPayload) => this.handleGatewayEvent(account.id, payload),
       onReady: () => {
         this.log('INFO', `QQBot: 账号 "${account.name}" Gateway 就绪`);
         this.emit('ready', account.id);
@@ -400,10 +393,7 @@ export class QQBot extends EventEmitter {
   }
 
   /** 处理 Gateway 事件 → 解析 → 管道入队 → 触发 */
-  private async handleGatewayEvent(
-    accountId: string,
-    payload: GatewayPayload
-  ): Promise<void> {
+  private async handleGatewayEvent(accountId: string, payload: GatewayPayload): Promise<void> {
     // 非 Dispatch 事件跳过
     if (!payload.t) return;
 

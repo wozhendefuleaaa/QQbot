@@ -46,8 +46,7 @@ export const Intent = {
 } as const;
 
 /** 默认订阅：公域消息 + 频道基础 + 频道成员 */
-export const DEFAULT_INTENTS =
-  Intent.PUBLIC_GUILD_MESSAGES | Intent.GUILDS | Intent.GUILD_MEMBERS;
+export const DEFAULT_INTENTS = Intent.PUBLIC_GUILD_MESSAGES | Intent.GUILDS | Intent.GUILD_MEMBERS;
 
 // ==================== Gateway Payload ====================
 export interface GatewayPayload<T = unknown> {

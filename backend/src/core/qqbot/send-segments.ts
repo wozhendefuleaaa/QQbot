@@ -71,9 +71,7 @@ function renderTextWithMentions(segments: MessageSegment[]): string {
     .map((s) => {
       if (s.type === 'text') return s.text;
       if (s.type === 'at') {
-        return s.qq === 'all'
-          ? '<qqbot-at-everyone />'
-          : `<qqbot-at-user id="${s.qq}" />`;
+        return s.qq === 'all' ? '<qqbot-at-everyone />' : `<qqbot-at-user id="${s.qq}" />`;
       }
       if (s.type === 'face') return `<emoji:${s.id}>`;
       return '';
@@ -139,15 +137,13 @@ async function resolveMediaFileInfo(
   targetId: string,
   scope: MediaScope,
   segment: Extract<MessageSegment, { type: 'image' | 'record' | 'video' | 'file' }>,
-  readLocalFile?: SendSegmentsOptions['readLocalFile']
+  readLocalFile?: SendSegmentsOptions['readLocalFile'],
 ): Promise<string | null> {
   // 已经带 file_info（例如从入站消息转发过来）就直接用
   if (segment.fileInfo) return segment.fileInfo;
 
   const fileType: FileType = segmentTypeToFileType(segment.type);
-  const name =
-    (segment.type === 'file' ? segment.name : undefined) ||
-    `upload_${Date.now()}`;
+  const name = (segment.type === 'file' ? segment.name : undefined) || `upload_${Date.now()}`;
 
   if (segment.url) {
     const result = await uploadMediaByUrl(credentials, targetId, segment.url, fileType, scope, {
@@ -161,7 +157,14 @@ async function resolveMediaFileInfo(
     const base64Match = /^(?:data:[^;]+;base64,|base64:\/\/)(.+)$/.exec(segment.file);
     if (base64Match) {
       const buffer = Buffer.from(base64Match[1], 'base64');
-      const result = await uploadMediaByBuffer(credentials, targetId, buffer, name, fileType, scope);
+      const result = await uploadMediaByBuffer(
+        credentials,
+        targetId,
+        buffer,
+        name,
+        fileType,
+        scope,
+      );
       return result.fileInfo;
     }
 
@@ -181,7 +184,7 @@ async function resolveMediaFileInfo(
           buffer,
           name,
           fileType,
-          scope
+          scope,
         );
         return result.fileInfo;
       }
@@ -196,7 +199,7 @@ export async function sendSegmentsToQQ(
   targetId: string,
   targetType: QQTargetType,
   segments: MessageSegment[],
-  options: SendSegmentsOptions = {}
+  options: SendSegmentsOptions = {},
 ): Promise<SendSegmentsResult> {
   const messageIds: string[] = [];
   const unsupported: string[] = [];
@@ -217,7 +220,7 @@ export async function sendSegmentsToQQ(
   const embedSeg = segments.find((s) => s.type === 'embed');
   const mediaSegs = segments.filter(
     (s): s is Extract<MessageSegment, { type: 'image' | 'record' | 'video' | 'file' }> =>
-      s.type === 'image' || s.type === 'record' || s.type === 'video' || s.type === 'file'
+      s.type === 'image' || s.type === 'record' || s.type === 'video' || s.type === 'file',
   );
 
   // markdown 与 content 互斥（官方 50037），有 markdown 时文本并入 markdown
@@ -231,8 +234,8 @@ export async function sendSegmentsToQQ(
           payload,
           toKeyboardPayload(keyboardSeg),
           msgId,
-          targetType
-        )
+          targetType,
+        ),
       );
     } else {
       record(await sendMarkdownMessage(credentials, targetId, payload, msgId, targetType));
@@ -249,8 +252,8 @@ export async function sendSegmentsToQQ(
             toKeyboardPayload(keyboardSeg),
             text || undefined,
             msgId,
-            targetType
-          )
+            targetType,
+          ),
         );
       } else {
         record(await sendTextMessage(credentials, targetId, text, msgId, targetType));
@@ -277,8 +280,8 @@ export async function sendSegmentsToQQ(
             fields: embedSeg.fields,
           } as never,
           msgId,
-          targetType as 'user' | 'group'
-        )
+          targetType as 'user' | 'group',
+        ),
       );
     } else {
       unsupported.push('embed');
@@ -296,23 +299,32 @@ export async function sendSegmentsToQQ(
       targetId,
       mediaScope,
       media,
-      options.readLocalFile
+      options.readLocalFile,
     );
     if (!fileInfo) {
       unsupported.push(media.type);
       continue;
     }
-    record(
-      await sendMediaMessage(credentials, targetId, fileInfo, mediaScope, msgId)
-    );
+    record(await sendMediaMessage(credentials, targetId, fileInfo, mediaScope, msgId));
   }
 
   // ---- 5. 本平台无法表达的段 ----
   for (const s of segments) {
     if (
-      ['forward', 'node', 'json', 'xml', 'poke', 'share', 'location', 'music', 'contact', 'dice', 'rps', 'shake'].includes(
-        s.type
-      )
+      [
+        'forward',
+        'node',
+        'json',
+        'xml',
+        'poke',
+        'share',
+        'location',
+        'music',
+        'contact',
+        'dice',
+        'rps',
+        'shake',
+      ].includes(s.type)
     ) {
       unsupported.push(s.type);
     }

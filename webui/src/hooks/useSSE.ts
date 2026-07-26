@@ -27,12 +27,7 @@ interface SSEState {
  * - 使用 ref 存储回调避免依赖变化导致重连
  */
 export function useSSE(options: UseSSEOptions) {
-  const {
-    url,
-    maxRetries = 10,
-    initialRetryDelay = 1000,
-    maxRetryDelay = 30000
-  } = options;
+  const { url, maxRetries = 10, initialRetryDelay = 1000, maxRetryDelay = 30000 } = options;
 
   // 使用 ref 存储回调，避免依赖变化导致重连
   const onMessageRef = useRef(options.onMessage);
@@ -51,16 +46,19 @@ export function useSSE(options: UseSSEOptions) {
     connected: false,
     reconnecting: false,
     retryCount: 0,
-    error: null
+    error: null,
   });
 
-  const calculateDelay = useCallback((retryCount: number) => {
-    // 指数退避：1s, 2s, 4s, 8s, 16s, 30s, 30s...
-    const delay = Math.min(initialRetryDelay * Math.pow(2, retryCount), maxRetryDelay);
-    // 添加随机抖动避免同时重连
-    const jitter = delay * 0.1 * Math.random();
-    return delay + jitter;
-  }, [initialRetryDelay, maxRetryDelay]);
+  const calculateDelay = useCallback(
+    (retryCount: number) => {
+      // 指数退避：1s, 2s, 4s, 8s, 16s, 30s, 30s...
+      const delay = Math.min(initialRetryDelay * Math.pow(2, retryCount), maxRetryDelay);
+      // 添加随机抖动避免同时重连
+      const jitter = delay * 0.1 * Math.random();
+      return delay + jitter;
+    },
+    [initialRetryDelay, maxRetryDelay],
+  );
 
   // 使用 ref 存储 calculateDelay 避免闭包过时
   const calculateDelayRef = useRef(calculateDelay);
@@ -89,10 +87,10 @@ export function useSSE(options: UseSSEOptions) {
     // 检查是否超过最大重试次数
     const currentMaxRetries = maxRetriesRef.current;
     if (retryCountRef.current >= currentMaxRetries) {
-      setState(prev => ({
+      setState((prev) => ({
         ...prev,
         reconnecting: false,
-        error: `连接失败，已达到最大重试次数 (${currentMaxRetries})`
+        error: `连接失败，已达到最大重试次数 (${currentMaxRetries})`,
       }));
       return;
     }
@@ -105,7 +103,7 @@ export function useSSE(options: UseSSEOptions) {
     }
 
     isConnectingRef.current = true;
-    setState(prev => ({ ...prev, reconnecting: true, error: null }));
+    setState((prev) => ({ ...prev, reconnecting: true, error: null }));
 
     console.log('[SSE] 创建新连接:', url);
 
@@ -121,7 +119,7 @@ export function useSSE(options: UseSSEOptions) {
           connected: true,
           reconnecting: false,
           retryCount: 0,
-          error: null
+          error: null,
         });
         onConnectionChangeRef.current?.(true);
       };
@@ -159,16 +157,16 @@ export function useSSE(options: UseSSEOptions) {
       eventSource.onerror = (e) => {
         console.log('[SSE] 连接错误:', e);
         isConnectingRef.current = false;
-        
+
         if (eventSourceRef.current === eventSource) {
           eventSource.close();
           eventSourceRef.current = null;
         }
 
-        setState(prev => ({
+        setState((prev) => ({
           ...prev,
           connected: false,
-          reconnecting: true
+          reconnecting: true,
         }));
         onConnectionChangeRef.current?.(false);
 
@@ -177,7 +175,9 @@ export function useSSE(options: UseSSEOptions) {
         retryCountRef.current += 1;
         const delay = calculateDelayRef.current(retryCountRef.current);
 
-        console.log(`[SSE] 连接错误，${Math.round(delay / 1000)}秒后重试 (${retryCountRef.current}/${maxRetriesRef.current})`);
+        console.log(
+          `[SSE] 连接错误，${Math.round(delay / 1000)}秒后重试 (${retryCountRef.current}/${maxRetriesRef.current})`,
+        );
 
         reconnectTimeoutRef.current = setTimeout(() => {
           if (isSubscribedRef.current) {
@@ -189,11 +189,11 @@ export function useSSE(options: UseSSEOptions) {
       isConnectingRef.current = false;
       const errorMessage = err instanceof Error ? err.message : String(err);
       console.error('[SSE] 创建连接失败:', errorMessage);
-      setState(prev => ({
+      setState((prev) => ({
         ...prev,
         connected: false,
         reconnecting: false,
-        error: errorMessage
+        error: errorMessage,
       }));
     }
   }, [url]);
@@ -203,7 +203,7 @@ export function useSSE(options: UseSSEOptions) {
     console.log('[SSE] 手动重连');
     retryCountRef.current = 0;
     isConnectingRef.current = false;
-    setState(prev => ({ ...prev, retryCount: 0, error: null }));
+    setState((prev) => ({ ...prev, retryCount: 0, error: null }));
     connect();
   }, [connect]);
 
@@ -212,22 +212,22 @@ export function useSSE(options: UseSSEOptions) {
     console.log('[SSE] 断开连接');
     isSubscribedRef.current = false;
     isConnectingRef.current = false;
-    
+
     if (reconnectTimeoutRef.current) {
       clearTimeout(reconnectTimeoutRef.current);
       reconnectTimeoutRef.current = undefined;
     }
-    
+
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
       eventSourceRef.current = null;
     }
-    
+
     setState({
       connected: false,
       reconnecting: false,
       retryCount: 0,
-      error: null
+      error: null,
     });
   }, []);
 
@@ -244,6 +244,6 @@ export function useSSE(options: UseSSEOptions) {
   return {
     ...state,
     reconnect,
-    disconnect
+    disconnect,
   };
 }

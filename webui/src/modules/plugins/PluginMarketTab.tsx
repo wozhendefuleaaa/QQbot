@@ -79,10 +79,12 @@ export function PluginMarketTab({ installedPluginIds, onInstallComplete }: Props
       const url = forceRefresh
         ? '/api/plugins/market/list?refresh=true'
         : '/api/plugins/market/list';
-      
+
       // 统一走 api()：自带 token 注入、15s 超时、401 登出与中文错误归一化。
       // 此前这里是裸 fetch + 手拼 Authorization，401 时用户只会看到一个转不完的圈。
-      const data = await api<{ data?: { plugins?: MarketPlugin[] }; plugins?: MarketPlugin[] }>(url);
+      const data = await api<{ data?: { plugins?: MarketPlugin[] }; plugins?: MarketPlugin[] }>(
+        url,
+      );
       setPlugins(data.data?.plugins || data.plugins || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : '获取插件市场数据失败');
@@ -101,14 +103,17 @@ export function PluginMarketTab({ installedPluginIds, onInstallComplete }: Props
     if (!installingPlugin || !showInstallDialog) return;
 
     // 如果已经完成或失败，停止轮询
-    if (installProgress && (installProgress.status === 'completed' || installProgress.status === 'failed')) {
+    if (
+      installProgress &&
+      (installProgress.status === 'completed' || installProgress.status === 'failed')
+    ) {
       return;
     }
 
     const pollProgress = async () => {
       try {
         const data = await api<{ data?: InstallProgress | null }>(
-          `/api/plugins/market/install/progress/${installingPlugin.id}`
+          `/api/plugins/market/install/progress/${installingPlugin.id}`,
         );
         {
           // data.data 为 null 表示安装还没开始产生进度
@@ -155,7 +160,7 @@ export function PluginMarketTab({ installedPluginIds, onInstallComplete }: Props
         method: 'POST',
         body: JSON.stringify({
           pluginId: plugin.id,
-          downloadUrl: plugin.downloadUrl
+          downloadUrl: plugin.downloadUrl,
         }),
       });
     } catch (err) {
@@ -198,28 +203,34 @@ export function PluginMarketTab({ installedPluginIds, onInstallComplete }: Props
   }, []);
 
   // 更新单个插件
-  const handleUpdatePlugin = useCallback(async (pluginId: string) => {
-    // 找到市场中的插件信息
-    const marketPlugin = plugins.find(p => p.id === pluginId);
-    if (!marketPlugin) return;
-    
-    setUpdatingPluginId(pluginId);
-    
-    // 使用安装流程来更新插件
-    await handleInstall(marketPlugin);
-    
-    // 安装完成后清除更新状态
-    setTimeout(() => {
-      setAvailableUpdates(prev => prev.filter(u => u.id !== pluginId));
-      setUpdatingPluginId(null);
-      onInstallComplete();
-    }, 2000);
-  }, [plugins, handleInstall, onInstallComplete]);
+  const handleUpdatePlugin = useCallback(
+    async (pluginId: string) => {
+      // 找到市场中的插件信息
+      const marketPlugin = plugins.find((p) => p.id === pluginId);
+      if (!marketPlugin) return;
+
+      setUpdatingPluginId(pluginId);
+
+      // 使用安装流程来更新插件
+      await handleInstall(marketPlugin);
+
+      // 安装完成后清除更新状态
+      setTimeout(() => {
+        setAvailableUpdates((prev) => prev.filter((u) => u.id !== pluginId));
+        setUpdatingPluginId(null);
+        onInstallComplete();
+      }, 2000);
+    },
+    [plugins, handleInstall, onInstallComplete],
+  );
 
   // 获取插件的更新信息
-  const getPluginUpdate = useCallback((pluginId: string) => {
-    return availableUpdates.find(u => u.id === pluginId);
-  }, [availableUpdates]);
+  const getPluginUpdate = useCallback(
+    (pluginId: string) => {
+      return availableUpdates.find((u) => u.id === pluginId);
+    },
+    [availableUpdates],
+  );
 
   // 统计信息
   const stats = {

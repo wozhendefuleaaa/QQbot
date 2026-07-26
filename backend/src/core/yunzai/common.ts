@@ -27,7 +27,7 @@ export function mkdirs(dirname: string): boolean {
 export async function relpyPrivate(
   userId: string | number,
   msg: unknown,
-  uin?: string | number
+  uin?: string | number,
 ): Promise<unknown> {
   const bot = (globalThis as Record<string, any>).Bot;
   if (!bot) return null;
@@ -44,7 +44,7 @@ export async function relpyPrivate(
 export async function downFile(
   fileUrl: string,
   savePath: string,
-  param: RequestInit = {}
+  param: RequestInit = {},
 ): Promise<boolean> {
   try {
     mkdirs(path.dirname(savePath));
@@ -74,10 +74,19 @@ type ForwardNodeInput = {
  * 都不可用时退化为把消息用换行拼起来 —— 这里保持一致。
  */
 export async function makeForwardMsg(
-  e: { isGroup?: boolean; user_id?: string; sender?: { card?: string }; bot?: unknown; group?: { makeForwardMsg?: (m: unknown[]) => unknown }; friend?: { makeForwardMsg?: (m: unknown[]) => unknown } } | undefined,
+  e:
+    | {
+        isGroup?: boolean;
+        user_id?: string;
+        sender?: { card?: string };
+        bot?: unknown;
+        group?: { makeForwardMsg?: (m: unknown[]) => unknown };
+        friend?: { makeForwardMsg?: (m: unknown[]) => unknown };
+      }
+    | undefined,
   msg: unknown[] = [],
   dec = '',
-  msgsscr = false
+  msgsscr = false,
 ): Promise<unknown> {
   const messages = Array.isArray(msg) ? msg : [msg];
   const bot = (globalThis as Record<string, any>).Bot;

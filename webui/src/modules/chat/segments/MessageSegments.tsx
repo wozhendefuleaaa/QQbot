@@ -47,9 +47,7 @@ function SegmentCard({
       </span>
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium">{title}</div>
-        {subtitle ? (
-          <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
-        ) : null}
+        {subtitle ? <div className="truncate text-xs text-muted-foreground">{subtitle}</div> : null}
         {children}
       </div>
       {action}
@@ -127,7 +125,12 @@ function RecordSegmentView({ segment }: SegmentProps) {
     >
       {src ? (
         // silk 格式浏览器放不了，wavUrl 才是能播的那个
-        <audio controls preload="none" src={segment.wavUrl || src} className="mt-1 h-8 w-full max-w-xs">
+        <audio
+          controls
+          preload="none"
+          src={segment.wavUrl || src}
+          className="mt-1 h-8 w-full max-w-xs"
+        >
           <track kind="captions" />
         </audio>
       ) : null}
@@ -217,7 +220,7 @@ function KeyboardSegmentView({ segment }: SegmentProps) {
                 'rounded border px-2 py-1 text-xs',
                 button.style === 1
                   ? 'border-primary/60 text-primary'
-                  : 'border-border text-muted-foreground'
+                  : 'border-border text-muted-foreground',
               )}
             >
               {button.label}
@@ -284,7 +287,7 @@ function SingleSegment({ segment, outbound }: SegmentProps) {
         <span
           className={cn(
             'mx-0.5 rounded px-1 font-medium',
-            outbound ? 'bg-primary-foreground/20' : 'bg-primary/10 text-primary'
+            outbound ? 'bg-primary-foreground/20' : 'bg-primary/10 text-primary',
           )}
         >
           @{segment.qq === 'all' ? '全体成员' : segment.name || segment.qq}

@@ -4,7 +4,12 @@ import { WebSocketServer } from 'ws';
 import { accounts, addPlatformLog, nowIso, saveAccountsToDisk } from '../../core/store.js';
 import { verifyOneBotBearerToken } from './auth.js';
 import { handleOneBotIncomingMessage, handleOneBotNotice, handleOneBotRequest } from './adapter.js';
-import { addOneBotConnection, getOneBotConnection, removeOneBotConnection, setLastOneBotEventAt } from './state.js';
+import {
+  addOneBotConnection,
+  getOneBotConnection,
+  removeOneBotConnection,
+  setLastOneBotEventAt,
+} from './state.js';
 import type { OneBotActionRequest, OneBotActionResponse, OneBotWsEnvelope } from './types.js';
 
 let onebotWss: WebSocketServer | null = null;
@@ -21,7 +26,7 @@ export async function callOneBotAction(
   accountId: string,
   action: string,
   params: Record<string, unknown> = {},
-  timeoutMs = 15000
+  timeoutMs = 15000,
 ): Promise<OneBotActionResponse> {
   const connection = getOneBotConnection(accountId);
   if (!connection) {
@@ -90,7 +95,10 @@ export function initOneBotServer(server: HttpServer) {
     };
 
     addOneBotConnection(connection);
-    addPlatformLog('INFO', `OneBot 连接建立: account=${account.name}, connectionId=${connectionId}`);
+    addPlatformLog(
+      'INFO',
+      `OneBot 连接建立: account=${account.name}, connectionId=${connectionId}`,
+    );
 
     socket.on('message', (payload) => {
       connection.lastSeenAt = nowIso();
@@ -155,25 +163,39 @@ export function initOneBotServer(server: HttpServer) {
     socket.on('close', () => {
       for (const [echo, pending] of connection.pendingActions.entries()) {
         clearTimeout(pending.timer);
-        pending.resolve({ status: 'failed', retcode: 1407, data: null, echo, msg: 'OneBot 连接已断开' });
+        pending.resolve({
+          status: 'failed',
+          retcode: 1407,
+          data: null,
+          echo,
+          msg: 'OneBot 连接已断开',
+        });
       }
       connection.pendingActions.clear();
       removeOneBotConnection(connectionId);
-      addPlatformLog('INFO', `OneBot 连接断开: account=${account.name}, connectionId=${connectionId}`);
+      addPlatformLog(
+        'INFO',
+        `OneBot 连接断开: account=${account.name}, connectionId=${connectionId}`,
+      );
     });
 
     socket.on('error', (error) => {
-      addPlatformLog('ERROR', `OneBot 连接异常: connectionId=${connectionId}, error=${error.message}`);
+      addPlatformLog(
+        'ERROR',
+        `OneBot 连接异常: connectionId=${connectionId}, error=${error.message}`,
+      );
     });
 
-    socket.send(JSON.stringify({
-      status: 'ok',
-      retcode: 1,
-      data: {
-        message: 'connected',
-        connectionId,
-      },
-    }));
+    socket.send(
+      JSON.stringify({
+        status: 'ok',
+        retcode: 1,
+        data: {
+          message: 'connected',
+          connectionId,
+        },
+      }),
+    );
   });
 
   addPlatformLog('INFO', 'OneBot 反向 WS 服务已初始化: path=/onebot/v11/ws');

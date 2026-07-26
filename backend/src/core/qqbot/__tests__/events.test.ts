@@ -126,7 +126,7 @@ describe('parseGatewayEvent — 消息事件', () => {
         author: { member_openid: 'U1' },
         member: { nick: '小明' },
         attachments: [{ content_type: 'image/png', url: 'https://x.test/a.png' }],
-      })
+      }),
     );
 
     expect(parsed).toMatchObject({
@@ -147,7 +147,7 @@ describe('parseGatewayEvent — 消息事件', () => {
         id: 'M2',
         author: { user_openid: 'U2' },
         content: 'hi',
-      })
+      }),
     );
     expect(parsed).toMatchObject({ peerType: 'user', peerId: 'U2', inboundMsgId: 'M2' });
   });
@@ -160,7 +160,7 @@ describe('parseGatewayEvent — 消息事件', () => {
         guild_id: 'GU1',
         content: '看图',
         attachments: [{ content_type: 'image/png', url: 'https://x.test/a.png' }],
-      })
+      }),
     );
     expect(parsed!.peerType).toBe('channel');
     expect(parsed!.guildId).toBe('GU1');
@@ -169,7 +169,7 @@ describe('parseGatewayEvent — 消息事件', () => {
 
   it('DIRECT_MESSAGE_CREATE 用 guild_id 作为 peerId（回复要走 /dms/{guild_id}）', () => {
     const parsed = parseGatewayEvent(
-      payload('DIRECT_MESSAGE_CREATE', { id: 'M4', guild_id: 'GU2', content: 'dm' })
+      payload('DIRECT_MESSAGE_CREATE', { id: 'M4', guild_id: 'GU2', content: 'dm' }),
     );
     expect(parsed).toMatchObject({ peerType: 'user', peerId: 'GU2', guildId: 'GU2' });
   });
@@ -186,8 +186,8 @@ describe('parseGatewayEvent — 消息事件', () => {
           group_member_openid: 'U1',
           data: { resolved: { button_data: 'CLICK' } },
         },
-        'I1'
-      )
+        'I1',
+      ),
     );
     expect(parsed).toMatchObject({ interactionId: 'I1', peerType: 'group', peerId: 'G1' });
     expect(parsed!.content).toBe('CLICK');
@@ -207,7 +207,7 @@ describe('parseGatewayEvent — 通知事件不再污染会话', () => {
 
   it('GROUP_ADD_ROBOT 走 notice 通道', () => {
     const parsed = parseGatewayEvent(
-      payload('GROUP_ADD_ROBOT', { group_openid: 'G9', op_member_openid: 'U9' })
+      payload('GROUP_ADD_ROBOT', { group_openid: 'G9', op_member_openid: 'U9' }),
     );
     expect(parsed!.shouldRecord).toBe(false);
     expect(parsed!.notice).toMatchObject({
@@ -220,17 +220,18 @@ describe('parseGatewayEvent — 通知事件不再污染会话', () => {
   it('GROUP_MEMBER_ADD / REMOVE 映射成成员增减', () => {
     expect(
       parseGatewayEvent(payload('GROUP_MEMBER_ADD', { group_openid: 'G1', member_openid: 'U1' }))!
-        .notice
+        .notice,
     ).toMatchObject({ noticeType: 'group_member_increase' });
     expect(
-      parseGatewayEvent(payload('GROUP_MEMBER_REMOVE', { group_openid: 'G1', member_openid: 'U1' }))!
-        .notice
+      parseGatewayEvent(
+        payload('GROUP_MEMBER_REMOVE', { group_openid: 'G1', member_openid: 'U1' }),
+      )!.notice,
     ).toMatchObject({ noticeType: 'group_member_decrease' });
   });
 
   it('MESSAGE_AUDIT_PASS 不再被写成聊天消息', () => {
     const parsed = parseGatewayEvent(
-      payload('MESSAGE_AUDIT_PASS', { audit_id: 'A1', message_id: 'M1', guild_id: 'GU1' })
+      payload('MESSAGE_AUDIT_PASS', { audit_id: 'A1', message_id: 'M1', guild_id: 'GU1' }),
     );
     expect(parsed!.shouldRecord).toBe(false);
     expect(parsed!.notice).toMatchObject({ noticeType: 'message_audit_pass', messageId: 'M1' });

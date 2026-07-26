@@ -1,9 +1,29 @@
 import { existsSync, promises as fs } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { Plugin, PluginContext, PluginConfig, MessageEvent, CommandDefinition } from './plugin-types.js';
-import { addSystemLog, plugins as pluginRegistry, savePluginsToDisk, accounts, platformStatus, conversations, recordOutboundMessage } from './store.js';
-import { sendTextMessage, sendPlatformMarkdown, sendPlatformKeyboard, sendPlatformMarkdownWithKeyboard, sendPlatformSegments } from '../modules/platform/unified-sender.js';
+import {
+  Plugin,
+  PluginContext,
+  PluginConfig,
+  MessageEvent,
+  CommandDefinition,
+} from './plugin-types.js';
+import {
+  addSystemLog,
+  plugins as pluginRegistry,
+  savePluginsToDisk,
+  accounts,
+  platformStatus,
+  conversations,
+  recordOutboundMessage,
+} from './store.js';
+import {
+  sendTextMessage,
+  sendPlatformMarkdown,
+  sendPlatformKeyboard,
+  sendPlatformMarkdownWithKeyboard,
+  sendPlatformSegments,
+} from '../modules/platform/unified-sender.js';
 import { toPlainText } from './message/index.js';
 import { broadcastNewMessage } from '../modules/sse/routes.js';
 import { Message } from '../types.js';
@@ -32,8 +52,11 @@ export const PLUGINS_DIR = runningFromSource
     : SRC_PLUGINS_DIR;
 
 export const defaultConfig: PluginConfig = {
-  commandPrefix: '/', allowGroup: true, allowPrivate: true,
-  adminUserIds: [], ownerIds: []
+  commandPrefix: '/',
+  allowGroup: true,
+  allowPrivate: true,
+  adminUserIds: [],
+  ownerIds: [],
 };
 
 export const loadedPlugins: Map<string, Plugin> = new Map();
@@ -42,22 +65,42 @@ export const commandCooldowns: Map<string, number> = new Map();
 export let helpCommandCache: string | null = null;
 export const pluginCronDisposers: Map<string, Array<() => void>> = new Map();
 
-export function setHelpCommandCache(value: string | null): void { helpCommandCache = value; }
-export function setPluginConfig(value: PluginConfig): void { pluginConfig = value; }
+export function setHelpCommandCache(value: string | null): void {
+  helpCommandCache = value;
+}
+export function setPluginConfig(value: PluginConfig): void {
+  pluginConfig = value;
+}
 
-async function sendPlatformText(targetId: string, targetType: 'user' | 'group', text: string, msgId?: string, accountId?: string): Promise<void> {
+async function sendPlatformText(
+  targetId: string,
+  targetType: 'user' | 'group',
+  text: string,
+  msgId?: string,
+  accountId?: string,
+): Promise<void> {
   const effectiveAccountId = accountId || platformStatus.connectedAccountId;
-  if (!effectiveAccountId) { addSystemLog('WARN', 'plugin', `平台未连接`); return; }
-  const account = accounts.find(a => a.id === effectiveAccountId);
-  if (!account) { addSystemLog('WARN', 'plugin', `未找到账号`); return; }
+  if (!effectiveAccountId) {
+    addSystemLog('WARN', 'plugin', `平台未连接`);
+    return;
+  }
+  const account = accounts.find((a) => a.id === effectiveAccountId);
+  if (!account) {
+    addSystemLog('WARN', 'plugin', `未找到账号`);
+    return;
+  }
   await sendTextMessage(account, targetId, text, msgId, targetType);
 }
 
-export const sharedYunzaiBot = createYunzaiBot('default', {}, {
-  sendMessage: async (targetId, targetType, text, msgId) => {
-    await sendPlatformText(targetId, targetType, text, msgId);
-  }
-});
+export const sharedYunzaiBot = createYunzaiBot(
+  'default',
+  {},
+  {
+    sendMessage: async (targetId, targetType, text, msgId) => {
+      await sendPlatformText(targetId, targetType, text, msgId);
+    },
+  },
+);
 initYunzaiGlobals(sharedYunzaiBot);
 
 /**
@@ -69,7 +112,7 @@ initYunzaiGlobals(sharedYunzaiBot);
  */
 export function buildYunzaiMessageEvent(event: MessageEvent, ctx: PluginContext, msgId?: string) {
   const accountId = ctx.getConnectedAccountId() || 'default';
-  const account = accounts.find(a => a.id === accountId);
+  const account = accounts.find((a) => a.id === accountId);
   const effectiveMsgId = msgId || event.inboundMsgId || event.message.id;
 
   const transport: YunzaiTransport = {
@@ -80,17 +123,17 @@ export function buildYunzaiMessageEvent(event: MessageEvent, ctx: PluginContext,
       }
       const result = await sendPlatformSegments(account, targetId, segments, {
         targetType,
-        replyMsgId: options?.replyMsgId ?? effectiveMsgId
+        replyMsgId: options?.replyMsgId ?? effectiveMsgId,
       });
 
       const conv = conversations.find(
-        c => c.accountId === accountId && c.peerId === targetId && c.peerType === targetType
+        (c) => c.accountId === accountId && c.peerId === targetId && c.peerType === targetType,
       );
       if (conv) {
         const outbound = recordOutboundMessage(accountId, conv.id, toPlainText(segments), {
           segments,
           status: result.success ? 'sent' : 'failed',
-          platformMessageId: result.platformMessageId
+          platformMessageId: result.platformMessageId,
         });
         broadcastNewMessage(conv.id, outbound);
       }
@@ -107,13 +150,18 @@ export function buildYunzaiMessageEvent(event: MessageEvent, ctx: PluginContext,
     getGroupMemberInfo: async (groupId, userId) => {
       if (account?.platformType !== 'onebot_v11') return null;
       const { getGroupMemberInfo } = await import('../modules/onebot/actions.js');
-      return (await getGroupMemberInfo(account.id, groupId, userId)) as Record<string, unknown> | null;
+      return (await getGroupMemberInfo(account.id, groupId, userId)) as Record<
+        string,
+        unknown
+      > | null;
     },
 
     getGroupMemberList: async (groupId) => {
       if (account?.platformType !== 'onebot_v11') return [];
       const { getGroupMemberList } = await import('../modules/onebot/actions.js');
-      return ((await getGroupMemberList(account.id, groupId)) ?? []) as Array<Record<string, unknown>>;
+      return ((await getGroupMemberList(account.id, groupId)) ?? []) as Array<
+        Record<string, unknown>
+      >;
     },
 
     setGroupBan: async (groupId, userId, duration) => {
@@ -142,7 +190,7 @@ export function buildYunzaiMessageEvent(event: MessageEvent, ctx: PluginContext,
       if (account?.platformType !== 'onebot_v11') return null;
       const { getMsg } = await import('../modules/onebot/actions.js');
       return (await getMsg(account.id, messageId)) as Record<string, unknown> | null;
-    }
+    },
   };
 
   const yunzaiEvent = createYunzaiEvent(
@@ -157,19 +205,23 @@ export function buildYunzaiMessageEvent(event: MessageEvent, ctx: PluginContext,
       message_id: effectiveMsgId,
       group_name: event.groupId || '',
       self_id: accountId,
-      member: { nick: event.senderName || '', roles: [] }
+      member: { nick: event.senderName || '', roles: [] },
     },
     accountId,
-    transport
+    transport,
   );
   yunzaiEvent.message_id = effectiveMsgId;
   return yunzaiEvent;
 }
 
-function scheduleCronJob(pluginId: string, job: NonNullable<Plugin['cronJobs']>[number], disposers: Array<() => void>): void {
+function scheduleCronJob(
+  pluginId: string,
+  job: NonNullable<Plugin['cronJobs']>[number],
+  disposers: Array<() => void>,
+): void {
   let lastRunKey = '';
   let timeout: ReturnType<typeof setTimeout>;
-  
+
   const run = () => {
     const now = new Date();
     const runKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}`;
@@ -190,7 +242,7 @@ function scheduleCronJob(pluginId: string, job: NonNullable<Plugin['cronJobs']>[
   const now = new Date();
   const firstDelay = (60 - now.getSeconds()) * 1000;
   timeout = setTimeout(run, Math.max(100, firstDelay));
-  
+
   disposers.push(() => clearTimeout(timeout));
 }
 
@@ -206,23 +258,27 @@ export function registerCronJobs(pluginId: string, plugin: Plugin): void {
 
 export async function disposePluginRuntime(pluginId: string, plugin?: Plugin): Promise<void> {
   const disposers = pluginCronDisposers.get(pluginId) || [];
-  disposers.forEach(d => d());
+  disposers.forEach((d) => d());
   pluginCronDisposers.delete(pluginId);
   if (plugin?.dispose) await plugin.dispose();
 }
 
 export function ensurePluginRegistryEntry(plugin: Plugin): boolean {
-  const existing = pluginRegistry.find(p => p.id === plugin.id);
+  const existing = pluginRegistry.find((p) => p.id === plugin.id);
   if (existing) {
-    existing.name = plugin.name; existing.version = plugin.version;
+    existing.name = plugin.name;
+    existing.version = plugin.version;
     existing.description = plugin.description;
     existing.updatedAt = new Date().toISOString();
     return false;
   }
   pluginRegistry.unshift({
-    id: plugin.id, name: plugin.name, enabled: true,
-    version: plugin.version, description: plugin.description,
-    updatedAt: new Date().toISOString()
+    id: plugin.id,
+    name: plugin.name,
+    enabled: true,
+    version: plugin.version,
+    description: plugin.description,
+    updatedAt: new Date().toISOString(),
   });
   return true;
 }
@@ -233,21 +289,35 @@ export async function persistPluginRegistryIfNeeded(changed: boolean): Promise<v
 
 export function createPluginContext(
   pluginId: string,
-  replyInfo?: { accountId?: string; targetId: string; targetType: 'user' | 'group'; msgId?: string }
+  replyInfo?: {
+    accountId?: string;
+    targetId: string;
+    targetType: 'user' | 'group';
+    msgId?: string;
+  },
 ): PluginContext {
   const accountId = replyInfo?.accountId || platformStatus.connectedAccountId;
 
   const sendAndLog = async (
-    finalTargetId: string, finalTargetType: 'user' | 'group', text: string,
-    replyMsgId?: string
+    finalTargetId: string,
+    finalTargetType: 'user' | 'group',
+    text: string,
+    replyMsgId?: string,
   ) => {
-    if (!accountId) { addSystemLog('WARN', 'plugin', `[${pluginId}] 平台未连接`); return; }
-    const account = accounts.find(a => a.id === accountId);
-    if (!account) { addSystemLog('WARN', 'plugin', `[${pluginId}] 未找到账号`); return; }
+    if (!accountId) {
+      addSystemLog('WARN', 'plugin', `[${pluginId}] 平台未连接`);
+      return;
+    }
+    const account = accounts.find((a) => a.id === accountId);
+    if (!account) {
+      addSystemLog('WARN', 'plugin', `[${pluginId}] 未找到账号`);
+      return;
+    }
     if (!finalTargetId) throw new Error('未指定发送目标');
     await sendTextMessage(account, finalTargetId, text, replyMsgId, finalTargetType);
     const conv = conversations.find(
-      c => c.accountId === accountId && c.peerId === finalTargetId && c.peerType === finalTargetType
+      (c) =>
+        c.accountId === accountId && c.peerId === finalTargetId && c.peerType === finalTargetType,
     );
     if (conv) {
       const outboundMsg = recordOutboundMessage(accountId, conv.id, text, { status: 'sent' });
@@ -257,7 +327,7 @@ export function createPluginContext(
 
   const resolveTarget = (targetId?: string, targetType?: 'user' | 'group') => ({
     id: targetId || replyInfo?.targetId || '',
-    type: targetType || replyInfo?.targetType || 'user' as const,
+    type: targetType || replyInfo?.targetType || ('user' as const),
   });
 
   return {
@@ -277,33 +347,64 @@ export function createPluginContext(
 
     sendMarkdown: async (targetId, targetType, markdown) => {
       const t = resolveTarget(targetId, targetType);
-      if (!accountId) { addSystemLog('WARN', 'plugin', `[${pluginId}] 平台未连接`); return; }
-      const account = accounts.find(a => a.id === accountId);
-      if (!account) { addSystemLog('WARN', 'plugin', `[${pluginId}] 未找到账号`); return; }
+      if (!accountId) {
+        addSystemLog('WARN', 'plugin', `[${pluginId}] 平台未连接`);
+        return;
+      }
+      const account = accounts.find((a) => a.id === accountId);
+      if (!account) {
+        addSystemLog('WARN', 'plugin', `[${pluginId}] 未找到账号`);
+        return;
+      }
       await sendPlatformMarkdown(account, t.id, markdown, replyInfo?.msgId, t.type);
     },
 
     sendKeyboard: async (targetId, targetType, keyboard, content) => {
       const t = resolveTarget(targetId, targetType);
-      if (!accountId) { addSystemLog('WARN', 'plugin', `[${pluginId}] 平台未连接`); return; }
-      const account = accounts.find(a => a.id === accountId);
-      if (!account) { addSystemLog('WARN', 'plugin', `[${pluginId}] 未找到账号`); return; }
+      if (!accountId) {
+        addSystemLog('WARN', 'plugin', `[${pluginId}] 平台未连接`);
+        return;
+      }
+      const account = accounts.find((a) => a.id === accountId);
+      if (!account) {
+        addSystemLog('WARN', 'plugin', `[${pluginId}] 未找到账号`);
+        return;
+      }
       await sendPlatformKeyboard(account, t.id, keyboard, content, replyInfo?.msgId, t.type);
     },
 
     sendMarkdownKeyboard: async (targetId, targetType, markdown, keyboard) => {
       const t = resolveTarget(targetId, targetType);
-      if (!accountId) { addSystemLog('WARN', 'plugin', `[${pluginId}] 平台未连接`); return; }
-      const account = accounts.find(a => a.id === accountId);
-      if (!account) { addSystemLog('WARN', 'plugin', `[${pluginId}] 未找到账号`); return; }
-      await sendPlatformMarkdownWithKeyboard(account, t.id, markdown, keyboard, replyInfo?.msgId, t.type);
+      if (!accountId) {
+        addSystemLog('WARN', 'plugin', `[${pluginId}] 平台未连接`);
+        return;
+      }
+      const account = accounts.find((a) => a.id === accountId);
+      if (!account) {
+        addSystemLog('WARN', 'plugin', `[${pluginId}] 未找到账号`);
+        return;
+      }
+      await sendPlatformMarkdownWithKeyboard(
+        account,
+        t.id,
+        markdown,
+        keyboard,
+        replyInfo?.msgId,
+        t.type,
+      );
     },
 
     sendSegments: async (targetId, targetType, segments, options) => {
       const t = resolveTarget(targetId, targetType === 'channel' ? 'group' : targetType);
-      if (!accountId) { addSystemLog('WARN', 'plugin', `[${pluginId}] 平台未连接`); return; }
-      const account = accounts.find(a => a.id === accountId);
-      if (!account) { addSystemLog('WARN', 'plugin', `[${pluginId}] 未找到账号`); return; }
+      if (!accountId) {
+        addSystemLog('WARN', 'plugin', `[${pluginId}] 平台未连接`);
+        return;
+      }
+      const account = accounts.find((a) => a.id === accountId);
+      if (!account) {
+        addSystemLog('WARN', 'plugin', `[${pluginId}] 未找到账号`);
+        return;
+      }
       if (!t.id) throw new Error('未指定发送目标');
 
       // quote=true 表示引用原消息；否则仍会带 msgId 走被动回复（不引用）
@@ -314,7 +415,7 @@ export function createPluginContext(
       });
 
       const conv = conversations.find(
-        c => c.accountId === accountId && c.peerId === t.id && c.peerType === t.type
+        (c) => c.accountId === accountId && c.peerId === t.id && c.peerType === t.type,
       );
       if (conv) {
         const outboundMsg = recordOutboundMessage(accountId, conv.id, toPlainText(segments), {
@@ -332,7 +433,11 @@ export function createPluginContext(
     },
 
     log: (level, message) => {
-      addSystemLog(level.toUpperCase() as 'INFO' | 'WARN' | 'ERROR', 'plugin', `[${pluginId}] ${message}`);
+      addSystemLog(
+        level.toUpperCase() as 'INFO' | 'WARN' | 'ERROR',
+        'plugin',
+        `[${pluginId}] ${message}`,
+      );
     },
 
     getConnectedAccountId: () => accountId,
@@ -358,4 +463,6 @@ export async function ensurePluginsDir(): Promise<void> {
   if (!existsSync(PLUGINS_DIR)) await fs.mkdir(PLUGINS_DIR, { recursive: true });
 }
 
-export function getPluginsDir(): string { return PLUGINS_DIR; }
+export function getPluginsDir(): string {
+  return PLUGINS_DIR;
+}

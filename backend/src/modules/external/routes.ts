@@ -1,5 +1,14 @@
 import { Express, Request, Response, NextFunction } from 'express';
-import { openApiTokens, accounts, platformStatus, conversations, messages, appConfig, platformLogs, hashToken } from '../../core/store.js';
+import {
+  openApiTokens,
+  accounts,
+  platformStatus,
+  conversations,
+  messages,
+  appConfig,
+  platformLogs,
+  hashToken,
+} from '../../core/store.js';
 import { connectGateway, disconnectGateway } from '../platform/gateway.js';
 import { ensureAccountTransportReady, sendTextMessage } from '../platform/unified-sender.js';
 import { BotAccount } from '../../types.js';
@@ -24,8 +33,8 @@ function openApiAuth(req: Request, res: Response, next: NextFunction): void {
 
   const token = authHeader.slice(7);
   const tokenHash = hashToken(token);
-  const tokenInfo = openApiTokens.find(t => t.token === tokenHash && t.enabled);
-  
+  const tokenInfo = openApiTokens.find((t) => t.token === tokenHash && t.enabled);
+
   if (!tokenInfo) {
     res.status(401).json({ error: '无效或已禁用的令牌', code: 'INVALID_TOKEN' });
     return;
@@ -42,7 +51,7 @@ function openApiAuth(req: Request, res: Response, next: NextFunction): void {
 function getConnectedAccount(): BotAccount | null {
   const accountId = platformStatus.connectedAccountId;
   if (!accountId) return null;
-  return accounts.find(a => a.id === accountId) || null;
+  return accounts.find((a) => a.id === accountId) || null;
 }
 
 /**
@@ -55,27 +64,27 @@ export function registerExternalApiRoutes(app: Express): void {
   // 获取机器人状态
   app.get(`${apiRouter}/status`, openApiAuth, (_req, res) => {
     const account = getConnectedAccount();
-    
+
     res.json({
       connected: platformStatus.connected,
       accountId: account ? account.id : null,
       accountName: account ? account.name : null,
       appId: account ? account.appId : null,
       uptime: process.uptime(),
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     });
   });
 
   // 连接机器人
   app.post(`${apiRouter}/connect`, openApiAuth, async (req, res, next) => {
     const { accountId } = req.body as { accountId?: string };
-    
+
     if (!accountId) {
       res.status(400).json({ error: 'accountId 为必填项', code: 'MISSING_ACCOUNT_ID' });
       return;
     }
 
-    const account = accounts.find(a => a.id === accountId);
+    const account = accounts.find((a) => a.id === accountId);
     if (!account) {
       res.status(404).json({ error: '账号不存在', code: 'ACCOUNT_NOT_FOUND' });
       return;
@@ -105,9 +114,9 @@ export function registerExternalApiRoutes(app: Express): void {
     };
 
     if (!targetId || !targetType || !message) {
-      res.status(400).json({ 
-        error: 'targetId, targetType, message 为必填项', 
-        code: 'MISSING_PARAMS' 
+      res.status(400).json({
+        error: 'targetId, targetType, message 为必填项',
+        code: 'MISSING_PARAMS',
       });
       return;
     }
@@ -121,9 +130,9 @@ export function registerExternalApiRoutes(app: Express): void {
     try {
       await ensureAccountTransportReady(account);
       await sendTextMessage(account, targetId, message, msgId, targetType);
-      res.json({ 
-        ok: true, 
-        timestamp: new Date().toISOString()
+      res.json({
+        ok: true,
+        timestamp: new Date().toISOString(),
       });
     } catch (error) {
       next(new AppError('发送消息失败', 500, true, 'SEND_FAILED'));
@@ -137,21 +146,19 @@ export function registerExternalApiRoutes(app: Express): void {
     const limitNum = limitParam ? parseInt(limitParam, 10) : 50;
     const offsetNum = offsetParam ? parseInt(offsetParam, 10) : 0;
 
-    const list = conversations
-      .slice(offsetNum, offsetNum + limitNum)
-      .map(c => ({
-        id: c.id,
-        peerId: c.peerId,
-        peerName: c.peerName,
-        peerType: c.peerType,
-        unreadCount: c.unreadCount,
-        updatedAt: c.updatedAt,
-        tags: c.tags
-      }));
+    const list = conversations.slice(offsetNum, offsetNum + limitNum).map((c) => ({
+      id: c.id,
+      peerId: c.peerId,
+      peerName: c.peerName,
+      peerType: c.peerType,
+      unreadCount: c.unreadCount,
+      updatedAt: c.updatedAt,
+      tags: c.tags,
+    }));
 
     res.json({
       total: conversations.length,
-      items: list
+      items: list,
     });
   });
 
@@ -160,47 +167,45 @@ export function registerExternalApiRoutes(app: Express): void {
     const limitParam = req.query.limit as string | undefined;
     const before = req.query.before as string | undefined;
     const limitNum = limitParam ? parseInt(limitParam, 10) : 50;
-    
+
     const convId = req.params.id;
-    const conv = conversations.find(c => c.id === convId);
-    
+    const conv = conversations.find((c) => c.id === convId);
+
     if (!conv) {
       res.status(404).json({ error: '会话不存在', code: 'CONVERSATION_NOT_FOUND' });
       return;
     }
 
-    let convMessages = messages.filter(m => m.conversationId === convId);
-    
+    let convMessages = messages.filter((m) => m.conversationId === convId);
+
     if (before) {
       const beforeTime = new Date(before).getTime();
-      convMessages = convMessages.filter(m => new Date(m.createdAt).getTime() < beforeTime);
+      convMessages = convMessages.filter((m) => new Date(m.createdAt).getTime() < beforeTime);
     }
 
-    const list = convMessages
-      .slice(-limitNum)
-      .map(m => ({
-        id: m.id,
-        conversationId: m.conversationId,
-        direction: m.direction,
-        text: m.text,
-        createdAt: m.createdAt,
-        status: m.status
-      }));
+    const list = convMessages.slice(-limitNum).map((m) => ({
+      id: m.id,
+      conversationId: m.conversationId,
+      direction: m.direction,
+      text: m.text,
+      createdAt: m.createdAt,
+      status: m.status,
+    }));
 
     res.json({
       conversationId: convId,
       total: convMessages.length,
-      items: list
+      items: list,
     });
   });
 
   // 获取账号列表
   app.get(`${apiRouter}/accounts`, openApiAuth, (_req, res) => {
-    const list = accounts.map(a => ({
+    const list = accounts.map((a) => ({
       id: a.id,
       name: a.name,
       appId: a.appId,
-      status: a.status
+      status: a.status,
     }));
 
     res.json({ items: list });
@@ -211,14 +216,12 @@ export function registerExternalApiRoutes(app: Express): void {
     const limitParam = req.query.limit as string | undefined;
     const limitNum = limitParam ? parseInt(limitParam, 10) : 100;
 
-    const list = platformLogs
-      .slice(-limitNum)
-      .map(l => ({
-        id: l.id,
-        level: l.level,
-        message: l.message,
-        createdAt: l.createdAt
-      }));
+    const list = platformLogs.slice(-limitNum).map((l) => ({
+      id: l.id,
+      level: l.level,
+      message: l.message,
+      createdAt: l.createdAt,
+    }));
 
     res.json({ items: list });
   });

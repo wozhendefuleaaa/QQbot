@@ -5,12 +5,17 @@ export class AppError extends Error {
   public readonly isOperational: boolean;
   public readonly code?: string;
 
-  constructor(message: string, statusCode: number = 500, isOperational: boolean = true, code?: string) {
+  constructor(
+    message: string,
+    statusCode: number = 500,
+    isOperational: boolean = true,
+    code?: string,
+  ) {
     super(message);
     this.statusCode = statusCode;
     this.isOperational = isOperational;
     this.code = code;
-    
+
     // 确保原型链正确
     Object.setPrototypeOf(this, AppError.prototype);
   }
@@ -55,7 +60,9 @@ export class ConflictError extends AppError {
  * 异步路由处理器包装函数
  * 自动捕获异步错误并传递给错误处理中间件
  */
-export function asyncHandler(fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>) {
+export function asyncHandler(
+  fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>,
+) {
   return (req: Request, res: Response, next: NextFunction) => {
     Promise.resolve(fn(req, res, next)).catch(next);
   };
@@ -70,7 +77,7 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
     const response: Record<string, unknown> = {
       error: err.name,
       message: err.message,
-      statusCode: err.statusCode
+      statusCode: err.statusCode,
     };
 
     if (err.code) {
@@ -90,17 +97,17 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
     return res.status(400).json({
       error: 'SyntaxError',
       message: 'JSON 格式错误',
-      statusCode: 400
+      statusCode: 400,
     });
   }
 
   // 未知错误
   console.error('[Error] 未处理的错误:', err);
-  
+
   const response: Record<string, unknown> = {
     error: 'InternalServerError',
     message: process.env.NODE_ENV === 'production' ? '服务器内部错误' : err.message,
-    statusCode: 500
+    statusCode: 500,
   };
 
   if (process.env.NODE_ENV === 'development') {
@@ -117,6 +124,6 @@ export function notFoundHandler(req: Request, res: Response) {
   res.status(404).json({
     error: 'NotFound',
     message: `路由 ${req.method} ${req.path} 不存在`,
-    statusCode: 404
+    statusCode: 404,
   });
 }

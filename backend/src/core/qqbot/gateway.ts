@@ -1,6 +1,6 @@
 /**
  * QQ 机器人 Gateway WebSocket 客户端
- * 
+ *
  * 完整实现官方 WebSocket 协议：
  * - Hello → Identify → Ready 连接流程
  * - Heartbeat 心跳保活
@@ -22,7 +22,13 @@ import {
   BotCredentials,
   ReconnectConfig,
 } from './types.js';
-import { fetchAccessToken, fetchGatewayUrl, authHeaders, QQ_AUTH_PREFIX, clearTokenCache } from './auth.js';
+import {
+  fetchAccessToken,
+  fetchGatewayUrl,
+  authHeaders,
+  QQ_AUTH_PREFIX,
+  clearTokenCache,
+} from './auth.js';
 
 // ==================== 连接状态 ====================
 
@@ -94,7 +100,7 @@ export class GatewayClient {
       shard?: [number, number];
       reconnect?: Partial<ReconnectConfig>;
       callbacks?: GatewayCallbacks;
-    }
+    },
   ) {
     this.credentials = credentials;
     this.intents = options?.intents || DEFAULT_INTENTS;
@@ -335,7 +341,10 @@ export class GatewayClient {
       this.reconnectAttempts = 0;
       this.startHeartbeat();
       this.callbacks.onReady?.(data);
-      this.log('INFO', `Gateway 就绪 (session=${this.sessionId}, user=${data?.user?.username || 'unknown'})`);
+      this.log(
+        'INFO',
+        `Gateway 就绪 (session=${this.sessionId}, user=${data?.user?.username || 'unknown'})`,
+      );
       return;
     }
 

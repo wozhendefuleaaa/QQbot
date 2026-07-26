@@ -128,7 +128,7 @@ export type MessageSegmentType = MessageSegment['type'];
 
 /** 段的可解析媒体地址：http(s) 直接用，base64:// 转 data URI */
 export function resolveMediaSrc(
-  segment: { url?: string; file?: string } | undefined
+  segment: { url?: string; file?: string } | undefined,
 ): string | null {
   const raw = segment?.url || segment?.file;
   if (!raw) return null;

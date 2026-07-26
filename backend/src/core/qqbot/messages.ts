@@ -1,6 +1,6 @@
 /**
  * QQ 机器人消息发送模块
- * 
+ *
  * 支持文本、Markdown、Ark、Embed、键盘消息及图片上传发送
  * 基于官方文档：发送消息 API v2
  */
@@ -25,10 +25,7 @@ import { nextMsgSeq } from './msg-seq.js';
 const BASE = QQ_GATEWAY_API_BASE.replace(/\/$/, '');
 
 /** 消息发送场景 → URL 路径 */
-function getSendPath(
-  targetId: string,
-  targetType: 'user' | 'group' | 'channel' | 'dm'
-): string {
+function getSendPath(targetId: string, targetType: 'user' | 'group' | 'channel' | 'dm'): string {
   switch (targetType) {
     case 'group':
       return `/v2/groups/${encodeURIComponent(targetId)}/messages`;
@@ -46,7 +43,7 @@ async function sendRequest(
   credentials: BotCredentials,
   targetId: string,
   targetType: 'user' | 'group' | 'channel' | 'dm',
-  payload: SendMessageRequest
+  payload: SendMessageRequest,
 ): Promise<SendMessageResponse> {
   const token = await fetchAccessToken(credentials);
   const url = `${BASE}${getSendPath(targetId, targetType)}`;
@@ -82,17 +79,18 @@ async function sendRequest(
     });
   }
 
-  throw Object.assign(
-    new Error(`消息发送失败 [${parsed.category}]: ${parsed.message}`),
-    { code: parsed.code, retryable: parsed.retryable, category: parsed.category }
-  );
+  throw Object.assign(new Error(`消息发送失败 [${parsed.category}]: ${parsed.message}`), {
+    code: parsed.code,
+    retryable: parsed.retryable,
+    category: parsed.category,
+  });
 }
 
 // ==================== 公开 API ====================
 
 /**
  * 发送文本消息
- * 
+ *
  * @param credentials 机器人凭证
  * @param targetId 目标 openid / group_openid
  * @param text 文本内容 (群聊必填，单聊可选)
@@ -105,7 +103,7 @@ export async function sendTextMessage(
   targetId: string,
   text: string,
   msgId?: string,
-  targetType: 'user' | 'group' | 'channel' | 'dm' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dm' = 'user',
 ): Promise<SendMessageResponse> {
   const payload: SendMessageRequest = {
     msg_type: MessageType.TEXT,
@@ -120,7 +118,7 @@ export async function sendTextMessage(
 
 /**
  * 发送 Markdown 消息
- * 
+ *
  * 支持自定义模板和原生内容两种方式，
  * 需要先在开放平台配置模板或开通权限
  */
@@ -129,7 +127,7 @@ export async function sendMarkdownMessage(
   targetId: string,
   markdown: MarkdownPayload,
   msgId?: string,
-  targetType: 'user' | 'group' | 'channel' | 'dm' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dm' = 'user',
 ): Promise<SendMessageResponse> {
   const payload: SendMessageRequest = {
     msg_type: MessageType.MARKDOWN,
@@ -144,7 +142,7 @@ export async function sendMarkdownMessage(
 
 /**
  * 发送 Ark 消息
- * 
+ *
  * 使用模板 ID 和 KV 参数发送结构化卡片消息，
  * 需要先获得模板 ID 并开通权限
  */
@@ -153,7 +151,7 @@ export async function sendArkMessage(
   targetId: string,
   ark: ArkPayload,
   msgId?: string,
-  targetType: 'user' | 'group' | 'channel' | 'dm' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dm' = 'user',
 ): Promise<SendMessageResponse> {
   const payload: SendMessageRequest = {
     msg_type: MessageType.ARK,
@@ -174,7 +172,7 @@ export async function sendEmbedMessage(
   targetId: string,
   embed: EmbedPayload,
   msgId?: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<SendMessageResponse> {
   const payload: SendMessageRequest = {
     msg_type: MessageType.EMBED,
@@ -189,7 +187,7 @@ export async function sendEmbedMessage(
 
 /**
  * 发送键盘消息 (可与文本或 Markdown 组合)
- * 
+ *
  * @param content 可选的文本内容（有文本时 msg_type=0 + keyboard 字段，无文本时 msg_type=5）
  * @param keyboard 键盘定义
  */
@@ -199,7 +197,7 @@ export async function sendKeyboardMessage(
   keyboard: KeyboardPayload,
   content?: string,
   msgId?: string,
-  targetType: 'user' | 'group' | 'channel' | 'dm' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dm' = 'user',
 ): Promise<SendMessageResponse> {
   const payload: SendMessageRequest = {
     msg_type: content ? MessageType.TEXT : MessageType.KEYBOARD,
@@ -215,7 +213,7 @@ export async function sendKeyboardMessage(
 
 /**
  * 发送 Markdown + 键盘组合消息
- * 
+ *
  * 官方支持 Markdown（msg_type=2）与 keyboard 组合发送
  */
 export async function sendMarkdownWithKeyboard(
@@ -224,7 +222,7 @@ export async function sendMarkdownWithKeyboard(
   markdown: MarkdownPayload,
   keyboard: KeyboardPayload,
   msgId?: string,
-  targetType: 'user' | 'group' | 'channel' | 'dm' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dm' = 'user',
 ): Promise<SendMessageResponse> {
   const payload: SendMessageRequest = {
     msg_type: MessageType.MARKDOWN,
@@ -240,7 +238,7 @@ export async function sendMarkdownWithKeyboard(
 
 /**
  * 发送富媒体消息（图片）
- * 
+ *
  * @param fileInfo 由 uploadMedia 返回的 file_info 字符串
  */
 export async function sendMediaMessage(
@@ -248,7 +246,7 @@ export async function sendMediaMessage(
   targetId: string,
   fileInfo: string,
   targetType: 'user' | 'group' = 'user',
-  msgId?: string
+  msgId?: string,
 ): Promise<SendMessageResponse> {
   const payload: SendMessageRequest = {
     msg_type: MessageType.MEDIA,
@@ -266,10 +264,10 @@ export async function sendMediaMessage(
 
 /**
  * 上传富媒体文件（图片）
- * 
+ *
  * POST /v2/groups/{group_openid}/files (群聊)
  * POST /v2/users/{openid}/files (单聊)
- * 
+ *
  * @param fileBuffer 文件 Buffer
  * @param fileName 文件名
  * @returns file_info 字符串，用于 sendMediaMessage
@@ -279,7 +277,7 @@ export async function uploadMedia(
   targetId: string,
   fileBuffer: Buffer,
   fileName: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<string> {
   const token = await fetchAccessToken(credentials);
   const path =
@@ -326,17 +324,17 @@ export async function uploadMedia(
 
 /**
  * 撤回消息
- * 
+ *
  * DELETE /v2/groups/{group_openid}/messages/{message_id} (群聊)
  * DELETE /v2/users/{openid}/messages/{message_id} (单聊)
- * 
+ *
  * @param messageId 平台返回的消息 ID (非本地 ID)
  */
 export async function recallMessage(
   credentials: BotCredentials,
   targetId: string,
   messageId: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<boolean> {
   const token = await fetchAccessToken(credentials);
   const path =
@@ -379,7 +377,7 @@ export async function recallMessage(
 
 /**
  * 发送消息（自动处理 msg_id 过期重试）
- * 
+ *
  * 先尝试带 msg_id 的被动回复，失败后自动降级为主动消息
  */
 export async function sendMessageWithFallback(
@@ -387,7 +385,7 @@ export async function sendMessageWithFallback(
   targetId: string,
   targetType: 'user' | 'group',
   text: string,
-  msgId?: string
+  msgId?: string,
 ): Promise<SendMessageResponse> {
   // 只有有效的 msgId 才尝试被动回复
   if (msgId) {

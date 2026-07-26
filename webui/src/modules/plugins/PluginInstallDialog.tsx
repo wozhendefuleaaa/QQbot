@@ -121,9 +121,7 @@ export function PluginInstallDialog({
           <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
             <div className="flex-1 min-w-0">
               <p className="font-medium truncate">{plugin.name}</p>
-              <p className="text-sm text-muted-foreground truncate">
-                by {plugin.author}
-              </p>
+              <p className="text-sm text-muted-foreground truncate">by {plugin.author}</p>
             </div>
           </div>
 
@@ -143,9 +141,7 @@ export function PluginInstallDialog({
 
           {/* 详细消息 */}
           {progress?.message && (
-            <p className="text-sm text-muted-foreground text-center">
-              {progress.message}
-            </p>
+            <p className="text-sm text-muted-foreground text-center">{progress.message}</p>
           )}
 
           {/* 错误信息 */}
@@ -158,10 +154,7 @@ export function PluginInstallDialog({
           {/* 操作按钮 */}
           {(isCompleted || isFailed) && (
             <div className="flex justify-end gap-2 pt-2">
-              <Button
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-              >
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
                 {isCompleted ? '完成' : '关闭'}
               </Button>
             </div>

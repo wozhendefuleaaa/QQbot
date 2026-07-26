@@ -25,7 +25,8 @@ export const OP_HEARTBEAT_ACK = 11;
 
 // 默认 Intents
 // 0:Guilds(默认) + 9:GuildMessages(私域) + 10:Reactions + 12:DirectMsg + 25:Group+C2C + 26:Interaction + 27:MsgAudit
-export const DEFAULT_INTENTS = (1 << 0) | (1 << 9) | (1 << 10) | (1 << 12) | (1 << 25) | (1 << 26) | (1 << 27);
+export const DEFAULT_INTENTS =
+  (1 << 0) | (1 << 9) | (1 << 10) | (1 << 12) | (1 << 25) | (1 << 26) | (1 << 27);
 
 // 表情匹配模式
 export const FACE_PATTERN = /<faceType=\d+,faceId="[^"]+",ext="[^"]+">/g;
@@ -54,7 +55,13 @@ export function sanitizeInboundContent(input: unknown): string {
  * 从对象中读取嵌套路径的值
  */
 export function readPath(source: unknown, path: string): unknown {
-  return path.split('/').reduce<unknown>((acc, key) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[key] : undefined), source);
+  return path
+    .split('/')
+    .reduce<unknown>(
+      (acc, key) =>
+        acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[key] : undefined,
+      source,
+    );
 }
 
 /**
@@ -110,12 +117,21 @@ export function parseInboundEvent(payload: GatewayPayload): ParsedInboundEvent |
     const groupId = firstNonEmptyString(d?.group_openid as unknown, d?.group_id as unknown);
     if (!groupId) return null;
 
-    const raw = firstNonEmptyString(d?.content as unknown, (d?.message as Record<string, unknown>)?.content as unknown, (d?.data as Record<string, unknown>)?.content as unknown, (d?.raw_message as Record<string, unknown>)?.content as unknown);
+    const raw = firstNonEmptyString(
+      d?.content as unknown,
+      (d?.message as Record<string, unknown>)?.content as unknown,
+      (d?.data as Record<string, unknown>)?.content as unknown,
+      (d?.raw_message as Record<string, unknown>)?.content as unknown,
+    );
     const sanitized = sanitizeInboundContent(raw);
     const withImage = appendImageFromAttachments(sanitized, d?.attachments as unknown);
 
     const peerName =
-      firstNonEmptyString((d?.author as Record<string, unknown>)?.member_openid as unknown, (d?.author as Record<string, unknown>)?.username as unknown, (d?.author as Record<string, unknown>)?.id as unknown) || `群聊 ${groupId}`;
+      firstNonEmptyString(
+        (d?.author as Record<string, unknown>)?.member_openid as unknown,
+        (d?.author as Record<string, unknown>)?.username as unknown,
+        (d?.author as Record<string, unknown>)?.id as unknown,
+      ) || `群聊 ${groupId}`;
 
     return {
       shouldRecord: true,
@@ -124,7 +140,7 @@ export function parseInboundEvent(payload: GatewayPayload): ParsedInboundEvent |
       peerOpenId: firstNonEmptyString(d?.group_openid as unknown, d?.group_id as unknown),
       peerName,
       content: withImage || '[非文本消息]',
-      inboundMsgId: baseInboundMsgId
+      inboundMsgId: baseInboundMsgId,
     };
   }
 
@@ -134,24 +150,37 @@ export function parseInboundEvent(payload: GatewayPayload): ParsedInboundEvent |
       (d?.author as Record<string, unknown>)?.user_openid as unknown,
       d?.user_openid as unknown,
       (d?.author as Record<string, unknown>)?.id as unknown,
-      d?.id as unknown
+      d?.id as unknown,
     );
     if (!userId) return null;
 
-    const raw = firstNonEmptyString(d?.content as unknown, (d?.message as Record<string, unknown>)?.content as unknown, (d?.data as Record<string, unknown>)?.content as unknown, (d?.raw_message as Record<string, unknown>)?.content as unknown);
+    const raw = firstNonEmptyString(
+      d?.content as unknown,
+      (d?.message as Record<string, unknown>)?.content as unknown,
+      (d?.data as Record<string, unknown>)?.content as unknown,
+      (d?.raw_message as Record<string, unknown>)?.content as unknown,
+    );
     const sanitized = sanitizeInboundContent(raw);
     const withImage = appendImageFromAttachments(sanitized, d?.attachments as unknown);
 
-    const peerName = firstNonEmptyString((d?.author as Record<string, unknown>)?.username as unknown, (d?.author as Record<string, unknown>)?.id as unknown, (d?.author as Record<string, unknown>)?.member_openid as unknown) || `用户 ${userId}`;
+    const peerName =
+      firstNonEmptyString(
+        (d?.author as Record<string, unknown>)?.username as unknown,
+        (d?.author as Record<string, unknown>)?.id as unknown,
+        (d?.author as Record<string, unknown>)?.member_openid as unknown,
+      ) || `用户 ${userId}`;
 
     return {
       shouldRecord: true,
       peerType: 'user',
       peerId: userId,
-      peerOpenId: firstNonEmptyString((d?.author as Record<string, unknown>)?.user_openid as unknown, d?.user_openid as unknown),
+      peerOpenId: firstNonEmptyString(
+        (d?.author as Record<string, unknown>)?.user_openid as unknown,
+        d?.user_openid as unknown,
+      ),
       peerName,
       content: withImage || '[非文本消息]',
-      inboundMsgId: baseInboundMsgId
+      inboundMsgId: baseInboundMsgId,
     };
   }
 
@@ -164,17 +193,21 @@ export function parseInboundEvent(payload: GatewayPayload): ParsedInboundEvent |
     const scene = String(readPath(payload, 'd/scene') || '');
     const isGroup = chatType === 1 || scene === 'group';
 
-    const groupId = firstNonEmptyString(readPath(payload, 'd/group_openid') as unknown, readPath(payload, 'd/group_id') as unknown);
+    const groupId = firstNonEmptyString(
+      readPath(payload, 'd/group_openid') as unknown,
+      readPath(payload, 'd/group_id') as unknown,
+    );
     const userId = firstNonEmptyString(
       readPath(payload, 'd/group_member_openid') as unknown,
       readPath(payload, 'd/user_openid') as unknown,
-      readPath(payload, 'd/author/id') as unknown
+      readPath(payload, 'd/author/id') as unknown,
     );
 
     const peerId = isGroup ? groupId : userId;
     if (!peerId) return null;
 
-    const content = sanitizeInboundContent(readPath(payload, 'd/data/resolved/button_data')) || '[交互事件]';
+    const content =
+      sanitizeInboundContent(readPath(payload, 'd/data/resolved/button_data')) || '[交互事件]';
 
     return {
       shouldRecord: true,
@@ -183,17 +216,31 @@ export function parseInboundEvent(payload: GatewayPayload): ParsedInboundEvent |
       peerOpenId: firstNonEmptyString(groupId, userId),
       peerName: isGroup ? `群聊 ${peerId}` : `用户 ${peerId}`,
       content,
-      inboundMsgId: firstNonEmptyString(payload.id)
+      inboundMsgId: firstNonEmptyString(payload.id),
     };
   }
 
   if (eventType.includes('MESSAGE')) {
-    const groupId = firstNonEmptyString(d?.group_openid as unknown, d?.group_id as unknown, d?.channel_id as unknown);
-    const userId = firstNonEmptyString((d?.author as Record<string, unknown>)?.member_openid as unknown, (d?.author as Record<string, unknown>)?.user_openid as unknown, d?.user_openid as unknown, (d?.author as Record<string, unknown>)?.id as unknown);
+    const groupId = firstNonEmptyString(
+      d?.group_openid as unknown,
+      d?.group_id as unknown,
+      d?.channel_id as unknown,
+    );
+    const userId = firstNonEmptyString(
+      (d?.author as Record<string, unknown>)?.member_openid as unknown,
+      (d?.author as Record<string, unknown>)?.user_openid as unknown,
+      d?.user_openid as unknown,
+      (d?.author as Record<string, unknown>)?.id as unknown,
+    );
     const peerId = groupId || userId;
     if (!peerId) return null;
 
-    const raw = firstNonEmptyString(d?.content as unknown, (d?.message as Record<string, unknown>)?.content as unknown, (d?.data as Record<string, unknown>)?.content as unknown, (d?.raw_message as Record<string, unknown>)?.content as unknown);
+    const raw = firstNonEmptyString(
+      d?.content as unknown,
+      (d?.message as Record<string, unknown>)?.content as unknown,
+      (d?.data as Record<string, unknown>)?.content as unknown,
+      (d?.raw_message as Record<string, unknown>)?.content as unknown,
+    );
     const sanitized = sanitizeInboundContent(raw);
     const withImage = appendImageFromAttachments(sanitized, d?.attachments as unknown);
 
@@ -202,9 +249,13 @@ export function parseInboundEvent(payload: GatewayPayload): ParsedInboundEvent |
       peerType: groupId ? 'group' : 'user',
       peerId,
       peerOpenId: firstNonEmptyString(groupId, userId),
-      peerName: firstNonEmptyString((d?.author as Record<string, unknown>)?.username as unknown, (d?.author as Record<string, unknown>)?.id as unknown) || `${groupId ? '群聊' : '用户'} ${peerId}`,
+      peerName:
+        firstNonEmptyString(
+          (d?.author as Record<string, unknown>)?.username as unknown,
+          (d?.author as Record<string, unknown>)?.id as unknown,
+        ) || `${groupId ? '群聊' : '用户'} ${peerId}`,
       content: withImage || '[非文本消息]',
-      inboundMsgId: baseInboundMsgId
+      inboundMsgId: baseInboundMsgId,
     };
   }
 

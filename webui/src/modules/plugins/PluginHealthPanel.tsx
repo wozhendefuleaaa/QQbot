@@ -214,10 +214,7 @@ export function PluginHealthPanel() {
               {filteredPlugins.map((plugin) => {
                 const statusMeta = getStatusMeta(plugin.status);
                 return (
-                  <div
-                    key={plugin.id}
-                    className="rounded-lg border p-4 space-y-4 bg-card"
-                  >
+                  <div key={plugin.id} className="rounded-lg border p-4 space-y-4 bg-card">
                     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
@@ -253,11 +250,15 @@ export function PluginHealthPanel() {
                       </div>
                       <div className="rounded-md bg-muted/50 p-3">
                         <div className="text-muted-foreground">错误次数</div>
-                        <div className="mt-1 text-lg font-semibold text-red-600">{plugin.errorCount}</div>
+                        <div className="mt-1 text-lg font-semibold text-red-600">
+                          {plugin.errorCount}
+                        </div>
                       </div>
                       <div className="rounded-md bg-muted/50 p-3">
                         <div className="text-muted-foreground">运行时长</div>
-                        <div className="mt-1 text-lg font-semibold">{formatDuration(plugin.uptime)}</div>
+                        <div className="mt-1 text-lg font-semibold">
+                          {formatDuration(plugin.uptime)}
+                        </div>
                       </div>
                       <div className="rounded-md bg-muted/50 p-3">
                         <div className="text-muted-foreground">加载时间</div>

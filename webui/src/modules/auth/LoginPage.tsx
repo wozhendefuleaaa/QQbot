@@ -3,7 +3,14 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '../../components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '../../components/ui/card';
 import { Loader2 } from 'lucide-react';
 
 export function LoginPage() {
@@ -16,7 +23,7 @@ export function LoginPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    
+
     if (!username.trim() || !password.trim()) {
       setError('请输入用户名和密码');
       return;
@@ -97,11 +104,7 @@ export function LoginPage() {
                 />
               </div>
 
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={isSubmitting}
-              >
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
                 {isSubmitting ? (
                   <span className="flex items-center justify-center gap-2">
                     <Loader2 className="animate-spin h-4 w-4" />
@@ -114,9 +117,7 @@ export function LoginPage() {
             </form>
           </CardContent>
           <CardFooter className="justify-center">
-            <p className="text-sm text-muted-foreground">
-              © 2024 QQ Bot 管理平台
-            </p>
+            <p className="text-sm text-muted-foreground">© 2024 QQ Bot 管理平台</p>
           </CardFooter>
         </Card>
       </div>

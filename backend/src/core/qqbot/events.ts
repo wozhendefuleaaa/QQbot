@@ -41,11 +41,13 @@ function firstNonEmptyString(...candidates: unknown[]): string | undefined {
 }
 
 function readPath(source: unknown, path: string): unknown {
-  return path.split('/').reduce<unknown>(
-    (acc, key) =>
-      acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[key] : undefined,
-    source
-  );
+  return path
+    .split('/')
+    .reduce<unknown>(
+      (acc, key) =>
+        acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[key] : undefined,
+      source,
+    );
 }
 
 function getPeerName(d: Record<string, unknown>, defaultPrefix: string, peerId: string): string {
@@ -64,7 +66,7 @@ function getSender(d: Record<string, unknown>): { senderId?: string; senderName?
       author?.member_openid,
       author?.user_openid,
       author?.id,
-      d?.user_openid
+      d?.user_openid,
     ),
     senderName: firstNonEmptyString(member?.nick, author?.username),
   };
@@ -78,7 +80,7 @@ function noticeEvent(
   peerName: string,
   notice: NormalizedNotice,
   d: unknown,
-  description: string
+  description: string,
 ): ParsedInboundEvent {
   return {
     eventType,
@@ -100,7 +102,7 @@ function infoEvent(
   peerId: string,
   peerName: string,
   description: string,
-  d: unknown
+  d: unknown,
 ): ParsedInboundEvent {
   return {
     eventType,
@@ -178,7 +180,7 @@ export function parseGatewayEvent(payload: GatewayPayload): ParsedInboundEvent |
       firstNonEmptyString(d?.id) || 'guild',
       guild?.name || eventType,
       `${eventType}: ${guild?.name || ''}`,
-      d
+      d,
     );
   }
 
@@ -190,7 +192,7 @@ export function parseGatewayEvent(payload: GatewayPayload): ParsedInboundEvent |
       firstNonEmptyString(d?.id) || 'channel',
       channel?.name || eventType,
       `${eventType}: ${channel?.name || ''}`,
-      d
+      d,
     );
   }
 
@@ -213,7 +215,7 @@ export function parseGatewayEvent(payload: GatewayPayload): ParsedInboundEvent |
         groupId: firstNonEmptyString(d?.guild_id),
       },
       d,
-      `${eventType}: ${member?.user?.username || ''}`
+      `${eventType}: ${member?.user?.username || ''}`,
     );
   }
 
@@ -225,7 +227,7 @@ export function parseGatewayEvent(payload: GatewayPayload): ParsedInboundEvent |
       firstNonEmptyString(reaction?.user_id) || 'reactor',
       `Reaction: ${eventType}`,
       `emoji_id=${reaction?.emoji?.id}`,
-      d
+      d,
     );
   }
 
@@ -248,7 +250,7 @@ export function parseGatewayEvent(payload: GatewayPayload): ParsedInboundEvent |
       firstNonEmptyString(forum?.thread_id, d?.channel_id) || 'forum',
       eventType,
       firstNonEmptyString(forum?.content, forum?.title) || eventType,
-      d
+      d,
     );
   }
 
@@ -260,7 +262,7 @@ export function parseGatewayEvent(payload: GatewayPayload): ParsedInboundEvent |
       firstNonEmptyString(audio?.channel_id) || 'audio',
       eventType,
       eventType,
-      d
+      d,
     );
   }
 
@@ -277,7 +279,7 @@ export function parseGatewayEvent(payload: GatewayPayload): ParsedInboundEvent |
 function finish(
   base: Omit<ParsedInboundEvent, 'content' | 'segments'>,
   segments: MessageSegment[],
-  emptyLabel: string
+  emptyLabel: string,
 ): ParsedInboundEvent {
   const content = toPlainText(segments);
   return {
@@ -289,13 +291,14 @@ function finish(
 
 function parseGroupMessage(
   d: Record<string, unknown>,
-  eventType: string
+  eventType: string,
 ): ParsedInboundEvent | null {
   const groupId = firstNonEmptyString(d?.group_openid, d?.group_id);
   if (!groupId) return null;
 
   const segments = buildInboundSegments({
-    content: firstNonEmptyString(d?.content, (d?.message as Record<string, unknown>)?.content) ?? '',
+    content:
+      firstNonEmptyString(d?.content, (d?.message as Record<string, unknown>)?.content) ?? '',
     attachments: d?.attachments,
     mentions: d?.mentions,
     messageReference: d?.message_reference,
@@ -316,7 +319,7 @@ function parseGroupMessage(
       rawPayload: d,
     },
     segments,
-    '[非文本消息]'
+    '[非文本消息]',
   );
 }
 
@@ -326,7 +329,7 @@ function parseC2CMessage(d: Record<string, unknown>, eventType: string): ParsedI
     author?.user_openid,
     author?.member_openid,
     d?.user_openid,
-    author?.id
+    author?.id,
   );
   if (!userId) return null;
 
@@ -351,7 +354,7 @@ function parseC2CMessage(d: Record<string, unknown>, eventType: string): ParsedI
       rawPayload: d,
     },
     segments,
-    '[非文本消息]'
+    '[非文本消息]',
   );
 }
 
@@ -361,9 +364,12 @@ function parseC2CMessage(d: Record<string, unknown>, eventType: string): ParsedI
  */
 function parseChannelMessage(
   d: Record<string, unknown>,
-  eventType: string
+  eventType: string,
 ): ParsedInboundEvent | null {
-  const channelId = firstNonEmptyString(d?.channel_id, eventType === 'AT_MESSAGE_CREATE' ? d?.id : undefined);
+  const channelId = firstNonEmptyString(
+    d?.channel_id,
+    eventType === 'AT_MESSAGE_CREATE' ? d?.id : undefined,
+  );
   if (!channelId) return null;
 
   const segments = buildInboundSegments({
@@ -387,13 +393,13 @@ function parseChannelMessage(
       rawPayload: d,
     },
     segments,
-    '[频道消息]'
+    '[频道消息]',
   );
 }
 
 function parseDirectMessage(
   d: Record<string, unknown>,
-  eventType: string
+  eventType: string,
 ): ParsedInboundEvent | null {
   const guildId = firstNonEmptyString(d?.guild_id);
   if (!guildId) return null;
@@ -419,7 +425,7 @@ function parseDirectMessage(
       rawPayload: d,
     },
     segments,
-    '[私信消息]'
+    '[私信消息]',
   );
 }
 
@@ -435,12 +441,12 @@ function parseInteraction(payload: GatewayPayload): ParsedInboundEvent | null {
 
   const groupId = firstNonEmptyString(
     readPath(payload, 'd/group_openid'),
-    readPath(payload, 'd/group_id')
+    readPath(payload, 'd/group_id'),
   );
   const userId = firstNonEmptyString(
     readPath(payload, 'd/group_member_openid'),
     readPath(payload, 'd/user_openid'),
-    readPath(payload, 'd/author/id')
+    readPath(payload, 'd/author/id'),
   );
 
   const peerId = isGroup ? groupId : userId;
@@ -464,7 +470,7 @@ function parseInteraction(payload: GatewayPayload): ParsedInboundEvent | null {
       rawPayload: d,
     },
     segments,
-    '[交互事件]'
+    '[交互事件]',
   );
 }
 
@@ -483,7 +489,7 @@ function parseFriendEvent(d: Record<string, unknown>, eventType: string): Parsed
       userId: openid,
     },
     d,
-    added ? `用户 ${openid} 添加了机器人` : `用户 ${openid} 移除了机器人`
+    added ? `用户 ${openid} 添加了机器人` : `用户 ${openid} 移除了机器人`,
   );
 }
 
@@ -502,7 +508,7 @@ function parseGroupRobotEvent(d: Record<string, unknown>, eventType: string): Pa
       operatorId: operator,
     },
     d,
-    `${added ? '机器人加入' : '机器人退出'}群 ${groupId}${operator ? `（操作者 ${operator}）` : ''}`
+    `${added ? '机器人加入' : '机器人退出'}群 ${groupId}${operator ? `（操作者 ${operator}）` : ''}`,
   );
 }
 
@@ -521,7 +527,7 @@ function parseGroupMemberEvent(d: Record<string, unknown>, eventType: string): P
       userId: memberId,
     },
     d,
-    `${added ? '成员加入' : '成员退出'} ${memberId || ''} @ 群 ${groupId}`
+    `${added ? '成员加入' : '成员退出'} ${memberId || ''} @ 群 ${groupId}`,
   );
 }
 
@@ -547,7 +553,7 @@ function parseMsgSwitchEvent(d: Record<string, unknown>, eventType: string): Par
     eventType,
     { noticeType, groupId, userId, operatorId: firstNonEmptyString(d?.op_member_openid) },
     d,
-    reject ? '对方关闭了主动消息接收' : '对方开启了主动消息接收'
+    reject ? '对方关闭了主动消息接收' : '对方开启了主动消息接收',
   );
 }
 
@@ -565,14 +571,14 @@ function parseMessageAudit(d: Record<string, unknown>, eventType: string): Parse
       groupId: firstNonEmptyString(d?.guild_id),
     },
     d,
-    `消息审核${pass ? '通过' : '拒绝'}: audit_id=${auditId}`
+    `消息审核${pass ? '通过' : '拒绝'}: audit_id=${auditId}`,
   );
 }
 
 function parseGenericMessage(
   d: Record<string, unknown>,
   eventType: string,
-  payload: GatewayPayload
+  payload: GatewayPayload,
 ): ParsedInboundEvent | null {
   const groupId = firstNonEmptyString(d?.group_openid, d?.group_id);
   const channelId = firstNonEmptyString(d?.channel_id);
@@ -581,7 +587,7 @@ function parseGenericMessage(
     author?.member_openid,
     author?.user_openid,
     d?.user_openid,
-    author?.id
+    author?.id,
   );
   const peerId = groupId || channelId || userId;
   if (!peerId) return null;
@@ -611,7 +617,7 @@ function parseGenericMessage(
       rawPayload: d,
     },
     segments,
-    '[非文本消息]'
+    '[非文本消息]',
   );
 }
 

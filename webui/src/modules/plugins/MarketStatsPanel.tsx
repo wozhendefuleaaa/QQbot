@@ -92,7 +92,7 @@ export function MarketStatsPanel() {
     value,
   }));
 
-  const popularPluginsData = stats.popularPlugins.slice(0, 5).map(p => ({
+  const popularPluginsData = stats.popularPlugins.slice(0, 5).map((p) => ({
     name: p.name.length > 6 ? p.name.slice(0, 6) + '...' : p.name,
     downloads: p.downloads,
   }));

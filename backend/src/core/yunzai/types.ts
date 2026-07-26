@@ -21,7 +21,7 @@ export interface YunzaiPermissionConfig {
 
 // ==================== 消息段类型 ====================
 
-export type SegmentType = 
+export type SegmentType =
   | { type: 'text'; text: string }
   | { type: 'image'; file: string; url?: string; cache?: boolean; timeout?: number }
   | { type: 'at'; qq: string; name?: string }
@@ -152,7 +152,11 @@ export interface YunzaiEvent {
   user?: any;
   game?: string;
   originalEvent?: MessageEvent;
-  reply: (message: string | SegmentType | SegmentType[], quote?: boolean, data?: ReplyOptions) => Promise<any>;
+  reply: (
+    message: string | SegmentType | SegmentType[],
+    quote?: boolean,
+    data?: ReplyOptions,
+  ) => Promise<any>;
   replyMsg: (message: string | SegmentType | SegmentType[]) => Promise<any>;
   getAtUser: () => string[];
   hasAt: () => boolean;
@@ -202,7 +206,12 @@ export interface YunzaiEvent {
   sendGroupNotice?: (content: string) => Promise<void>;
   getGroupNotice?: () => Promise<any[]>;
   setFriendAddRequest?: (flag: string, approve?: boolean, remark?: string) => Promise<void>;
-  setGroupAddRequest?: (flag: string, subType?: string, approve?: boolean, reason?: string) => Promise<void>;
+  setGroupAddRequest?: (
+    flag: string,
+    subType?: string,
+    approve?: boolean,
+    reason?: string,
+  ) => Promise<void>;
   getFriendList?: () => Promise<any[]>;
   getGroupList?: () => Promise<any[]>;
   getGroupInfo?: () => Promise<YunzaiGroup | null>;
@@ -257,10 +266,20 @@ export interface YunzaiBot {
   bots: Record<string, YunzaiBot>;
   adapter: any[];
   stat: { start_time: number; online: number };
-  
-  sendPrivateMsg: (userId: string, message: string | SegmentType | SegmentType[]) => Promise<{ message_id: string }>;
-  sendGroupMsg: (groupId: string, message: string | SegmentType | SegmentType[]) => Promise<{ message_id: string }>;
-  sendMsg: (targetId: string, message: string | SegmentType | SegmentType[], isGroup: boolean) => Promise<{ message_id: string }>;
+
+  sendPrivateMsg: (
+    userId: string,
+    message: string | SegmentType | SegmentType[],
+  ) => Promise<{ message_id: string }>;
+  sendGroupMsg: (
+    groupId: string,
+    message: string | SegmentType | SegmentType[],
+  ) => Promise<{ message_id: string }>;
+  sendMsg: (
+    targetId: string,
+    message: string | SegmentType | SegmentType[],
+    isGroup: boolean,
+  ) => Promise<{ message_id: string }>;
   getGroupList: () => Promise<any[]>;
   getGroupInfo: (groupId: string) => Promise<any>;
   getGroupMemberList: (groupId: string) => Promise<any[]>;

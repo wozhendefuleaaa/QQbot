@@ -32,7 +32,10 @@ export function useAccounts() {
 
   const createOneBotTokenMutation = useMutation({
     mutationFn: (data: { accountId: string; name: string }) =>
-      api<OneBotCreateTokenResponse>('/api/onebot/tokens', { method: 'POST', body: JSON.stringify(data) }),
+      api<OneBotCreateTokenResponse>('/api/onebot/tokens', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['oneBotStatus'] });
       queryClient.invalidateQueries({ queryKey: ['oneBotConnections'] });

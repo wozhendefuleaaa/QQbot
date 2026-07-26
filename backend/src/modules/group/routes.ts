@@ -4,7 +4,7 @@ import {
   getGroupMembers,
   muteGroupMember,
   unmuteGroupMember,
-  kickGroupMember
+  kickGroupMember,
 } from '../platform/gateway.js';
 
 export function registerGroupRoutes(app: Express) {

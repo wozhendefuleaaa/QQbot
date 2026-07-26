@@ -47,7 +47,9 @@ export function registerOneBotRoutes(app: Express) {
       return;
     }
 
-    const account = accounts.find((item) => item.id === accountId && item.platformType === 'onebot_v11');
+    const account = accounts.find(
+      (item) => item.id === accountId && item.platformType === 'onebot_v11',
+    );
     if (!account) {
       res.status(404).json({ error: 'OneBot 账号不存在' });
       return;

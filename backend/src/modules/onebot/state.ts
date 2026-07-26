@@ -1,5 +1,10 @@
 import { accounts } from '../../core/store.js';
-import type { OneBotConnectionInfo, OneBotRuntimeConnection, OneBotStatusOverview, OneBotTokenRecord } from './types.js';
+import type {
+  OneBotConnectionInfo,
+  OneBotRuntimeConnection,
+  OneBotStatusOverview,
+  OneBotTokenRecord,
+} from './types.js';
 
 export const onebotTokens: OneBotTokenRecord[] = [];
 export const onebotConnections = new Map<string, OneBotRuntimeConnection>();
@@ -49,13 +54,17 @@ export function getOneBotConnection(accountId: string): OneBotRuntimeConnection 
 }
 
 export function listOneBotConnections(): OneBotConnectionInfo[] {
-  return Array.from(onebotConnections.values()).map(({ socket: _socket, pendingActions: _pendingActions, ...rest }) => rest);
+  return Array.from(onebotConnections.values()).map(
+    ({ socket: _socket, pendingActions: _pendingActions, ...rest }) => rest,
+  );
 }
 
 export function buildOneBotStatusOverview(): OneBotStatusOverview {
   const accountIds = new Set(listOneBotConnections().map((item) => item.accountId));
   return {
-    enabledAccounts: accounts.filter((item) => item.platformType === 'onebot_v11' && item.status !== 'DISABLED').length,
+    enabledAccounts: accounts.filter(
+      (item) => item.platformType === 'onebot_v11' && item.status !== 'DISABLED',
+    ).length,
     onlineAccounts: accountIds.size,
     totalConnections: onebotConnections.size,
     lastEventAt: lastOneBotEventAt,

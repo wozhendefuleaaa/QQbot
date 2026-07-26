@@ -26,23 +26,23 @@ declare global {
  */
 export function authMiddleware(req: Request, _res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
-  
+
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return next(new UnauthorizedError('缺少认证令牌'));
   }
-  
+
   const token = authHeader.slice(7);
   const payload = verifyToken(token);
-  
+
   if (!payload) {
     return next(new UnauthorizedError('无效或过期的令牌'));
   }
-  
+
   const user = findUserById(payload.userId);
   if (!user) {
     return next(new UnauthorizedError('用户不存在'));
   }
-  
+
   req.user = toPublicUser(user);
   req.jwtPayload = payload;
 
@@ -58,14 +58,14 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
  */
 export function optionalAuthMiddleware(req: Request, _res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
-  
+
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return next();
   }
-  
+
   const token = authHeader.slice(7);
   const payload = verifyToken(token);
-  
+
   if (payload) {
     const user = findUserById(payload.userId);
     if (user) {
@@ -77,7 +77,7 @@ export function optionalAuthMiddleware(req: Request, _res: Response, next: NextF
       }
     }
   }
-  
+
   next();
 }
 
@@ -89,11 +89,11 @@ export function requireRole(...roles: Array<'admin' | 'user'>) {
     if (!req.user) {
       return next(new UnauthorizedError('需要认证'));
     }
-    
+
     if (!roles.includes(req.user.role)) {
       return next(new ForbiddenError('权限不足'));
     }
-    
+
     next();
   };
 }

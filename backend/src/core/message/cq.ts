@@ -10,12 +10,7 @@
  *   参数中：额外 , → &#44;
  */
 
-import {
-  MessageSegment,
-  MessageSegmentType,
-  normalizeSegments,
-  seg,
-} from './segment.js';
+import { MessageSegment, MessageSegmentType, normalizeSegments, seg } from './segment.js';
 
 export function unescapeCQ(text: string, inParam = false): string {
   let out = text;
@@ -349,7 +344,7 @@ export function toOneBotSegments(segments: MessageSegment[]): Array<{
 
 /** OneBot 入站段数组 → 规范化段 */
 export function fromOneBotSegments(
-  raw: Array<{ type?: string; data?: Record<string, unknown> }> | undefined
+  raw: Array<{ type?: string; data?: Record<string, unknown> }> | undefined,
 ): MessageSegment[] {
   if (!Array.isArray(raw)) return [];
   const segments: MessageSegment[] = [];
@@ -365,7 +360,9 @@ export function fromOneBotSegments(
     if (item.type === 'node') {
       // node 的 content 是嵌套段数组，不能走字符串参数表
       const content = Array.isArray(data.content)
-        ? fromOneBotSegments(data.content as Array<{ type?: string; data?: Record<string, unknown> }>)
+        ? fromOneBotSegments(
+            data.content as Array<{ type?: string; data?: Record<string, unknown> }>,
+          )
         : typeof data.content === 'string'
           ? parseCQ(data.content)
           : [];

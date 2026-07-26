@@ -9,7 +9,7 @@ describe('normalizeOneBotSegments', () => {
         { type: 'text', data: { text: '看图' } },
         { type: 'image', data: { url: 'https://x.test/a.png', file: 'a.png' } },
       ],
-      '看图[CQ:image,file=a.png]'
+      '看图[CQ:image,file=a.png]',
     );
     expect(segments.map((s) => s.type)).toEqual(['text', 'image']);
     expect(segments[1]).toMatchObject({ url: 'https://x.test/a.png' });
@@ -61,7 +61,7 @@ describe('normalizeOneBotSegments', () => {
 describe('normalizeOneBotMessageContent', () => {
   it('纯图片消息的纯文本表示是 [图片]（而不是空串被丢弃）', () => {
     expect(normalizeOneBotMessageContent([{ type: 'image', data: { file: 'a.png' } }])).toBe(
-      '[图片]'
+      '[图片]',
     );
   });
 
@@ -70,7 +70,7 @@ describe('normalizeOneBotMessageContent', () => {
       normalizeOneBotMessageContent([
         { type: 'at', data: { qq: '123' } },
         { type: 'text', data: { text: ' hi' } },
-      ])
+      ]),
     ).toBe('@123 hi');
   });
 
@@ -79,7 +79,7 @@ describe('normalizeOneBotMessageContent', () => {
       normalizeOneBotMessageContent([
         { type: 'reply', data: { id: '1' } },
         { type: 'text', data: { text: 'ok' } },
-      ])
+      ]),
     ).toBe('ok');
   });
 });

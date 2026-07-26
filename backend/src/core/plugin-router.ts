@@ -1,13 +1,28 @@
-import { Plugin, PluginConfig, MessageEvent, CommandDefinition, CommandPermission } from './plugin-types.js';
+import {
+  Plugin,
+  PluginConfig,
+  MessageEvent,
+  CommandDefinition,
+  CommandPermission,
+} from './plugin-types.js';
 import { addSystemLog, appConfig, platformStatus } from './store.js';
 import { isMaster as yunzaiIsMaster } from './yunzai/config.js';
 import type { NoticeEvent, RequestEvent } from '../types.js';
 import {
-  pluginConfig, loadedPlugins, sharedYunzaiBot, commandCooldowns, setHelpCommandCache,
-  createPluginContext, buildYunzaiMessageEvent
+  pluginConfig,
+  loadedPlugins,
+  sharedYunzaiBot,
+  commandCooldowns,
+  setHelpCommandCache,
+  createPluginContext,
+  buildYunzaiMessageEvent,
 } from './plugin-core.js';
 
-function isPluginDisabled(pluginId: string, accountId: string | null, groupId: string | undefined): boolean {
+function isPluginDisabled(
+  pluginId: string,
+  accountId: string | null,
+  groupId: string | undefined,
+): boolean {
   if (!accountId) return false;
   const effectiveGroupId = groupId || 'private';
   const permMatrix = appConfig.pluginPermissions[accountId];
@@ -32,7 +47,7 @@ function checkPermission(
   permission: CommandPermission,
   senderId: string,
   config: PluginConfig,
-  event?: MessageEvent
+  event?: MessageEvent,
 ): { allowed: boolean; reason?: string } {
   if (permission === 'public' || permission === 'all') return { allowed: true };
 
@@ -65,7 +80,11 @@ function checkPermission(
   return { allowed: true };
 }
 
-function checkCooldown(cmdName: string, senderId: string, cooldown: number | undefined): { allowed: boolean; remaining: number } {
+function checkCooldown(
+  cmdName: string,
+  senderId: string,
+  cooldown: number | undefined,
+): { allowed: boolean; remaining: number } {
   if (!cooldown || cooldown <= 0) return { allowed: true, remaining: 0 };
   const key = `${cmdName}:${senderId}`;
   const lastUsed = commandCooldowns.get(key);
@@ -96,30 +115,44 @@ async function generateHelpText(helpCache: string | null): Promise<string> {
   const lines: string[] = ['📖 可用命令列表：', ''];
   for (const { plugin, command } of commands) {
     if (command.hidden) continue;
-    const permLabel = command.permission === 'admin' ? ' [管理员]' : command.permission === 'owner' ? ' [所有者]' : '';
+    const permLabel =
+      command.permission === 'admin'
+        ? ' [管理员]'
+        : command.permission === 'owner'
+          ? ' [所有者]'
+          : '';
     const aliases = command.aliases?.length ? ` (${command.aliases.join(', ')})` : '';
     lines.push(`${prefix}${command.name}${aliases}${permLabel}`);
     lines.push(`  ${command.description}`);
     if (command.usage) lines.push(`  用法: ${command.usage}`);
   }
-  lines.push('', `共 ${commands.filter(c => !c.command.hidden).length} 个命令`);
+  lines.push('', `共 ${commands.filter((c) => !c.command.hidden).length} 个命令`);
   const text = lines.join('\n');
   setHelpCommandCache(text);
   return text;
 }
 
-async function sendPlatformText(targetId: string, targetType: 'user' | 'group', text: string, msgId?: string, accountId?: string): Promise<void> {
+async function sendPlatformText(
+  targetId: string,
+  targetType: 'user' | 'group',
+  text: string,
+  msgId?: string,
+  accountId?: string,
+): Promise<void> {
   const { sendTextMessage } = await import('../modules/platform/unified-sender.js');
   const { accounts } = await import('./store.js');
   const effectiveAccountId = accountId || platformStatus.connectedAccountId;
   if (!effectiveAccountId) return;
-  const account = accounts.find(a => a.id === effectiveAccountId);
+  const account = accounts.find((a) => a.id === effectiveAccountId);
   if (!account) return;
   await sendTextMessage(account, targetId, text, msgId, targetType);
 }
 
 async function handleCommand(
-  commands: CommandDefinition[], text: string, event: MessageEvent, ctx: ReturnType<typeof createPluginContext>
+  commands: CommandDefinition[],
+  text: string,
+  event: MessageEvent,
+  ctx: ReturnType<typeof createPluginContext>,
 ): Promise<boolean> {
   const prefix = pluginConfig.commandPrefix;
 
@@ -135,14 +168,27 @@ async function handleCommand(
     if (cmd.pattern) {
       const regex = typeof cmd.pattern === 'string' ? new RegExp(cmd.pattern) : cmd.pattern;
       if (regex.test(text)) {
-        const perm = checkPermission(cmd.permission || 'public', event.senderId, pluginConfig, event);
+        const perm = checkPermission(
+          cmd.permission || 'public',
+          event.senderId,
+          pluginConfig,
+          event,
+        );
         if (!perm.allowed) {
-          await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', `⚠️ ${perm.reason || '您没有权限执行此命令'}`);
+          await ctx.sendMessage(
+            event.isGroup ? event.groupId || '' : event.senderId,
+            event.isGroup ? 'group' : 'user',
+            `⚠️ ${perm.reason || '您没有权限执行此命令'}`,
+          );
           return true;
         }
         const cooldownCheck = checkCooldown(cmd.name, event.senderId, cmd.cooldown);
         if (!cooldownCheck.allowed) {
-          await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', `⏳ 命令冷却中，请等待 ${cooldownCheck.remaining} 秒`);
+          await ctx.sendMessage(
+            event.isGroup ? event.groupId || '' : event.senderId,
+            event.isGroup ? 'group' : 'user',
+            `⏳ 命令冷却中，请等待 ${cooldownCheck.remaining} 秒`,
+          );
           return true;
         }
         const args = text.split(/\s+/).filter(Boolean);
@@ -152,12 +198,20 @@ async function handleCommand(
           // 旧实现无条件 return true，后续插件永远收不到消息。
           if (result === false && cmd.passthroughOnFalse) continue;
           if (typeof result === 'string' && result) {
-            await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', result);
+            await ctx.sendMessage(
+              event.isGroup ? event.groupId || '' : event.senderId,
+              event.isGroup ? 'group' : 'user',
+              result,
+            );
           }
           recordCommandUse(cmd.name, event.senderId);
           return true;
         } catch (error) {
-          await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', `❌ 命令执行失败: ${error}`);
+          await ctx.sendMessage(
+            event.isGroup ? event.groupId || '' : event.senderId,
+            event.isGroup ? 'group' : 'user',
+            `❌ 命令执行失败: ${error}`,
+          );
           return true;
         }
       }
@@ -170,30 +224,51 @@ async function handleCommand(
       const cmdWithPrefix = `${prefix}${name}`;
       let matched = false;
       let argsStartIndex = 0;
-      if (text === cmdWithPrefix || text.startsWith(`${cmdWithPrefix} `)) { matched = true; argsStartIndex = cmdWithPrefix.length; }
-      else if (text === name || text.startsWith(`${name} `)) { matched = true; argsStartIndex = name.length; }
+      if (text === cmdWithPrefix || text.startsWith(`${cmdWithPrefix} `)) {
+        matched = true;
+        argsStartIndex = cmdWithPrefix.length;
+      } else if (text === name || text.startsWith(`${name} `)) {
+        matched = true;
+        argsStartIndex = name.length;
+      }
       if (!matched) continue;
 
       const perm = checkPermission(cmd.permission || 'public', event.senderId, pluginConfig, event);
       if (!perm.allowed) {
-        await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', `⚠️ ${perm.reason || '您没有权限执行此命令'}`);
+        await ctx.sendMessage(
+          event.isGroup ? event.groupId || '' : event.senderId,
+          event.isGroup ? 'group' : 'user',
+          `⚠️ ${perm.reason || '您没有权限执行此命令'}`,
+        );
         return true;
       }
       const cooldownCheck = checkCooldown(cmd.name, event.senderId, cmd.cooldown);
       if (!cooldownCheck.allowed) {
-        await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', `⏳ 命令冷却中，请等待 ${cooldownCheck.remaining} 秒`);
+        await ctx.sendMessage(
+          event.isGroup ? event.groupId || '' : event.senderId,
+          event.isGroup ? 'group' : 'user',
+          `⏳ 命令冷却中，请等待 ${cooldownCheck.remaining} 秒`,
+        );
         return true;
       }
       const args = text.slice(argsStartIndex).trim().split(/\s+/).filter(Boolean);
       try {
         const result = await cmd.handler(args, event, ctx);
         if (typeof result === 'string' && result) {
-          await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', result);
+          await ctx.sendMessage(
+            event.isGroup ? event.groupId || '' : event.senderId,
+            event.isGroup ? 'group' : 'user',
+            result,
+          );
         }
         recordCommandUse(cmd.name, event.senderId);
         return true;
       } catch (error) {
-        await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', `❌ 命令执行失败: ${error}`);
+        await ctx.sendMessage(
+          event.isGroup ? event.groupId || '' : event.senderId,
+          event.isGroup ? 'group' : 'user',
+          `❌ 命令执行失败: ${error}`,
+        );
         return true;
       }
     }
@@ -222,7 +297,7 @@ export type DispatchOptions = {
  */
 export async function dispatchMessage(
   message: import('../types.js').Message,
-  options: DispatchOptions = {}
+  options: DispatchOptions = {},
 ): Promise<boolean> {
   const { peerId, peerType, inboundMsgId, guildId } = options;
   const isGroup =
@@ -243,7 +318,7 @@ export async function dispatchMessage(
     peerType: peerType || (isGroup ? 'group' : 'user'),
     guildId,
     segments: message.segments,
-    inboundMsgId
+    inboundMsgId,
   };
 
   if (isGroup && !pluginConfig.allowGroup) return false;
@@ -252,15 +327,15 @@ export async function dispatchMessage(
   const currentAccountId = message.accountId || platformStatus.connectedAccountId;
 
   const sortedPlugins = Array.from(loadedPlugins.values())
-    .filter(p => p.enabled !== false)
-    .filter(p => !isPluginDisabled(p.id, currentAccountId, event.groupId))
+    .filter((p) => p.enabled !== false)
+    .filter((p) => !isPluginDisabled(p.id, currentAccountId, event.groupId))
     .sort((a, b) => (a.priority || 100) - (b.priority || 100));
 
   const replyInfo = {
     accountId: currentAccountId || undefined,
     targetId: peerId || senderId,
     targetType: (isGroup ? 'group' : 'user') as 'user' | 'group',
-    msgId: inboundMsgId
+    msgId: inboundMsgId,
   };
 
   sharedYunzaiBot.emit('message', event);
@@ -271,19 +346,19 @@ export async function dispatchMessage(
     {
       id: inboundMsgId || message.id,
       content: message.text,
-      group_id: isGroup ? (peerId || event.groupId || '') : undefined,
+      group_id: isGroup ? peerId || event.groupId || '' : undefined,
       channel_id: peerType === 'channel' ? peerId : undefined,
       guild_id: guildId,
       group_name: isGroup ? `群聊${peerId || event.groupId || ''}` : undefined,
       author: { id: senderId, username: event.senderName || senderId, avatar: '' },
       member: isGroup ? { nick: event.senderName || senderId, roles: [] } : undefined,
       mentions: [],
-      segments: message.segments
+      segments: message.segments,
     },
     currentAccountId || 'default',
     async (targetId, targetType, text, msgId) => {
       await sendPlatformText(targetId, targetType, text, msgId, currentAccountId || undefined);
-    }
+    },
   );
   sharedYunzaiBot.emit(isGroup ? 'message.group.raw' : 'message.private.raw', yunzaiRuntimeEvent);
 
@@ -299,8 +374,10 @@ export async function dispatchMessage(
       if (plugin.eventHandlers?.length) {
         for (const handler of plugin.eventHandlers) {
           const ne = handler.event.toLowerCase();
-          const shouldRun = ne === 'message' || ne === (isGroup ? 'message.group' : 'message.private')
-            || (isGroup && ne === 'message.group.normal');
+          const shouldRun =
+            ne === 'message' ||
+            ne === (isGroup ? 'message.group' : 'message.private') ||
+            (isGroup && ne === 'message.group.normal');
           if (!shouldRun) continue;
           const result = await handler.handler(event, ctx);
           if (result === true) return true;
@@ -352,7 +429,7 @@ export async function dispatchNotice(notice: NoticeEvent): Promise<boolean> {
       const ctx = createPluginContext(plugin.id, {
         accountId: notice.accountId || undefined,
         targetId: notice.groupId || notice.userId || '',
-        targetType: notice.groupId ? 'group' : 'user'
+        targetType: notice.groupId ? 'group' : 'user',
       });
       const handled = await plugin.onNotice(notice, ctx);
       if (handled === true) return true;
@@ -379,7 +456,7 @@ export async function dispatchRequest(request: RequestEvent): Promise<boolean> {
       const ctx = createPluginContext(plugin.id, {
         accountId: request.accountId || undefined,
         targetId: request.groupId || request.userId || '',
-        targetType: request.groupId ? 'group' : 'user'
+        targetType: request.groupId ? 'group' : 'user',
       });
       const handled = await plugin.onRequest(request, ctx);
       if (handled === true) return true;

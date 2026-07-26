@@ -1,5 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { PlatformStatus, PlatformLog, OneBotStatusOverview, OneBotConnectionInfo } from '../types';
+import type {
+  PlatformStatus,
+  PlatformLog,
+  OneBotStatusOverview,
+  OneBotConnectionInfo,
+} from '../types';
 import { api, hasAuthToken } from '../services/api';
 
 export function usePlatform() {
@@ -55,7 +60,15 @@ export function usePlatform() {
   });
 
   return {
-    platformStatus: platformStatus || { connected: false, connecting: false, connectedAccountId: null, connectedAccountName: null, lastConnectedAt: null, tokenExpiresAt: null, lastError: null },
+    platformStatus: platformStatus || {
+      connected: false,
+      connecting: false,
+      connectedAccountId: null,
+      connectedAccountName: null,
+      lastConnectedAt: null,
+      tokenExpiresAt: null,
+      lastError: null,
+    },
     platformLogs,
     oneBotStatus,
     oneBotConnections,

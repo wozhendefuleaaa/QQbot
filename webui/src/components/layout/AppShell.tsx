@@ -1,7 +1,15 @@
 import React, { useMemo } from 'react';
 import { cn } from '../../lib/utils';
 import { ThemeToggle } from '../ui/theme-toggle';
-import { Sidebar, SidebarHeader, SidebarContent, SidebarNav, SidebarNavItem, MobileNav, MobileHeader } from '../ui/sidebar';
+import {
+  Sidebar,
+  SidebarHeader,
+  SidebarContent,
+  SidebarNav,
+  SidebarNavItem,
+  MobileNav,
+  MobileHeader,
+} from '../ui/sidebar';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import type { MenuKey, User, PlatformStatus } from '../../types';
 
@@ -31,8 +39,16 @@ const MENU_ITEMS: { key: MenuKey; label: string }[] = [
 ];
 
 const MENU_ICON_MAP: Record<string, string> = {
-  home: '🏠', accounts: '👥', chat: '💬', platform: '🔌',
-  config: '⚙️', logs: '📋', statistics: '📊', openapi: '🔗', plugins: '🧩', yunzai: '☁️',
+  home: '🏠',
+  accounts: '👥',
+  chat: '💬',
+  platform: '🔌',
+  config: '⚙️',
+  logs: '📋',
+  statistics: '📊',
+  openapi: '🔗',
+  plugins: '🧩',
+  yunzai: '☁️',
 };
 
 const MOBILE_NAV_ITEMS = [
@@ -47,10 +63,21 @@ const MAIN_MENU_KEYS = new Set(['home', 'chat', 'platform', 'plugins']);
 const MORE_MENU_ITEMS = MENU_ITEMS.filter((item) => !MAIN_MENU_KEYS.has(item.key));
 
 export function AppShell({
-  activeMenu, onMenuChange, platformStatus, isMutating,
-  user, onLogout, showMoreMenu, onToggleMoreMenu, children,
+  activeMenu,
+  onMenuChange,
+  platformStatus,
+  isMutating,
+  user,
+  onLogout,
+  showMoreMenu,
+  onToggleMoreMenu,
+  children,
 }: AppShellProps) {
-  const { isOnline, showBanner: showOfflineBanner, dismissBanner: dismissOfflineBanner } = useNetworkStatus();
+  const {
+    isOnline,
+    showBanner: showOfflineBanner,
+    dismissBanner: dismissOfflineBanner,
+  } = useNetworkStatus();
 
   const handleMobileNav = (key: string) => {
     if (key === 'more') {
@@ -65,8 +92,12 @@ export function AppShell({
       {/* 桌面端侧边栏 */}
       <Sidebar>
         <SidebarHeader>
-          <span className="text-2xl transition-transform duration-300 ease-in-out hover:scale-110">🤖</span>
-          <span className="font-semibold text-lg transition-all duration-300 ease-in-out">Wawa-QQbot</span>
+          <span className="text-2xl transition-transform duration-300 ease-in-out hover:scale-110">
+            🤖
+          </span>
+          <span className="font-semibold text-lg transition-all duration-300 ease-in-out">
+            Wawa-QQbot
+          </span>
         </SidebarHeader>
         <SidebarContent>
           <SidebarNav>
@@ -87,7 +118,9 @@ export function AppShell({
       <main className="flex-1 flex flex-col overflow-hidden h-full pb-[calc(4rem+env(safe-area-inset-bottom,0))] md:pb-0">
         {/* 桌面端头部 */}
         <header className="hidden md:flex items-center justify-between px-8 py-4 border-b bg-card shrink-0 shadow-sm transition-all duration-300 ease-in-out">
-          <h1 className="text-xl font-semibold transition-all duration-300 ease-in-out">Wawa-QQbot 控制台</h1>
+          <h1 className="text-xl font-semibold transition-all duration-300 ease-in-out">
+            Wawa-QQbot 控制台
+          </h1>
           <div className="flex items-center gap-5">
             <ThemeToggle />
             <StatusBadge platformStatus={platformStatus} />
@@ -96,14 +129,23 @@ export function AppShell({
         </header>
 
         {/* 移动端头部 */}
-        <MobileHeader title="Wawa-QQbot" platformStatus={platformStatus} user={user} onLogout={onLogout} />
+        <MobileHeader
+          title="Wawa-QQbot"
+          platformStatus={platformStatus}
+          user={user}
+          onLogout={onLogout}
+        />
 
         {/* 移动端状态指示栏 */}
         <div className="md:hidden flex items-center justify-between px-4 py-2 bg-muted/30 border-b text-xs transition-all duration-300 ease-in-out">
           <div className="flex items-center gap-2">
             <ConnectionDot connected={platformStatus.connected} />
             <span className="text-foreground font-medium">
-              {platformStatus.connected ? '已连接' : platformStatus.connecting ? '连接中' : '未连接'}
+              {platformStatus.connected
+                ? '已连接'
+                : platformStatus.connecting
+                  ? '连接中'
+                  : '未连接'}
             </span>
           </div>
           <ThemeToggle />
@@ -148,8 +190,14 @@ export function AppShell({
 
       {/* 移动端更多菜单 */}
       {showMoreMenu && (
-        <div className="md:hidden fixed inset-0 z-40 bg-black/50 animate-fade-in-overlay" onClick={onToggleMoreMenu}>
-          <div className="absolute bottom-[calc(4rem+env(safe-area-inset-bottom,0))] left-0 right-0 bg-card border-t rounded-t-2xl p-5 animate-slide-up-modal shadow-2xl shadow-black/10" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="md:hidden fixed inset-0 z-40 bg-black/50 animate-fade-in-overlay"
+          onClick={onToggleMoreMenu}
+        >
+          <div
+            className="absolute bottom-[calc(4rem+env(safe-area-inset-bottom,0))] left-0 right-0 bg-card border-t rounded-t-2xl p-5 animate-slide-up-modal shadow-2xl shadow-black/10"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="grid grid-cols-4 gap-5">
               {MORE_MENU_ITEMS.map((item) => (
                 <button
@@ -157,8 +205,12 @@ export function AppShell({
                   onClick={() => onMenuChange(item.key)}
                   className="flex flex-col items-center gap-2 p-3 rounded-xl hover:bg-muted active:scale-95 transition-all duration-200 ease-in-out"
                 >
-                  <span className="text-2xl transition-transform duration-200 ease-in-out hover:scale-110">{MENU_ICON_MAP[item.key]}</span>
-                  <span className="text-xs font-medium text-muted-foreground transition-all duration-200 ease-in-out">{item.label}</span>
+                  <span className="text-2xl transition-transform duration-200 ease-in-out hover:scale-110">
+                    {MENU_ICON_MAP[item.key]}
+                  </span>
+                  <span className="text-xs font-medium text-muted-foreground transition-all duration-200 ease-in-out">
+                    {item.label}
+                  </span>
                 </button>
               ))}
             </div>
@@ -170,7 +222,10 @@ export function AppShell({
                     {user.role === 'admin' ? '管理员' : '用户'}
                   </span>
                 </div>
-                <button onClick={onLogout} className="text-sm font-medium text-destructive hover:bg-destructive/10 px-4 py-2 rounded-lg transition-all duration-200 ease-in-out">
+                <button
+                  onClick={onLogout}
+                  className="text-sm font-medium text-destructive hover:bg-destructive/10 px-4 py-2 rounded-lg transition-all duration-200 ease-in-out"
+                >
                   退出登录
                 </button>
               </div>
@@ -195,10 +250,12 @@ function StatusBadge({ platformStatus }: { platformStatus: PlatformStatus }) {
 
 function ConnectionDot({ connected }: { connected: boolean }) {
   return (
-    <span className={cn(
-      'w-2.5 h-2.5 rounded-full transition-all duration-300 ease-in-out',
-      connected ? 'bg-green-500 scale-110' : 'bg-gray-400',
-    )} />
+    <span
+      className={cn(
+        'w-2.5 h-2.5 rounded-full transition-all duration-300 ease-in-out',
+        connected ? 'bg-green-500 scale-110' : 'bg-gray-400',
+      )}
+    />
   );
 }
 
@@ -211,7 +268,10 @@ function UserBadge({ user, onLogout }: { user: User; onLogout: () => void }) {
           {user.role === 'admin' ? '管理员' : '用户'}
         </span>
       </span>
-      <button onClick={onLogout} className="text-sm font-medium text-destructive hover:bg-destructive/10 px-3 py-1.5 rounded-lg transition-all duration-200 ease-in-out">
+      <button
+        onClick={onLogout}
+        className="text-sm font-medium text-destructive hover:bg-destructive/10 px-3 py-1.5 rounded-lg transition-all duration-200 ease-in-out"
+      >
         退出登录
       </button>
     </div>

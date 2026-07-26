@@ -11,7 +11,12 @@
  * 4. 新增 notice / request / meta_event 三类事件的归一化。
  */
 
-import { addPlatformLog, ensureConversationForInboundByAccount, nowIso, accounts } from '../../core/store.js';
+import {
+  addPlatformLog,
+  ensureConversationForInboundByAccount,
+  nowIso,
+  accounts,
+} from '../../core/store.js';
 import { dispatchMessage, dispatchNotice, dispatchRequest } from '../../core/plugin-manager.js';
 import { broadcastNewMessage } from '../sse/routes.js';
 import {
@@ -95,7 +100,7 @@ export function normalizeOneBotMessageContent(message: unknown, rawMessage?: str
 
 export async function handleOneBotIncomingMessage(
   accountId: string,
-  event: OneBotMessageEvent
+  event: OneBotMessageEvent,
 ): Promise<boolean> {
   if (event.post_type !== 'message') return false;
 
@@ -119,12 +124,16 @@ export async function handleOneBotIncomingMessage(
     return false;
   }
 
-  const senderId = event.sender?.user_id ? String(event.sender.user_id) : String(event.user_id || '');
+  const senderId = event.sender?.user_id
+    ? String(event.sender.user_id)
+    : String(event.user_id || '');
   const senderName = event.sender?.card || event.sender?.nickname || senderId;
 
   const peerName = peerType === 'group' ? `群聊 ${peerId}` : senderName || `用户 ${peerId}`;
 
-  const replySeg = segments.find((s): s is Extract<MessageSegment, { type: 'reply' }> => s.type === 'reply');
+  const replySeg = segments.find(
+    (s): s is Extract<MessageSegment, { type: 'reply' }> => s.type === 'reply',
+  );
   const mentioned = segments
     .filter((s): s is Extract<MessageSegment, { type: 'at' }> => s.type === 'at')
     .map((s) => s.qq);
@@ -161,7 +170,7 @@ export async function handleOneBotIncomingMessage(
   const account = accounts.find((item) => item.id === accountId);
   addPlatformLog(
     'INFO',
-    `OneBot 消息入站: account=${account?.name || accountId}, peerType=${peerType}, peerId=${peerId}, sender=${senderName}`
+    `OneBot 消息入站: account=${account?.name || accountId}, peerType=${peerType}, peerId=${peerId}, sender=${senderName}`,
   );
   broadcastNewMessage(inbound.conversationId, message);
 
@@ -205,7 +214,7 @@ function mapNoticeType(event: OneBotNoticeEvent): NoticeEvent['noticeType'] {
 
 export async function handleOneBotNotice(
   accountId: string,
-  event: OneBotNoticeEvent
+  event: OneBotNoticeEvent,
 ): Promise<boolean> {
   if (event.post_type !== 'notice') return false;
 
@@ -226,7 +235,7 @@ export async function handleOneBotNotice(
 
   addPlatformLog(
     'INFO',
-    `OneBot 通知事件: type=${event.notice_type}${event.sub_type ? `/${event.sub_type}` : ''} group=${notice.groupId || '-'} user=${notice.userId || '-'}`
+    `OneBot 通知事件: type=${event.notice_type}${event.sub_type ? `/${event.sub_type}` : ''} group=${notice.groupId || '-'} user=${notice.userId || '-'}`,
   );
 
   return dispatchNotice(notice);
@@ -234,7 +243,7 @@ export async function handleOneBotNotice(
 
 export async function handleOneBotRequest(
   accountId: string,
-  event: OneBotRequestEvent
+  event: OneBotRequestEvent,
 ): Promise<boolean> {
   if (event.post_type !== 'request') return false;
   if (event.request_type !== 'friend' && event.request_type !== 'group') return false;
@@ -254,7 +263,7 @@ export async function handleOneBotRequest(
 
   addPlatformLog(
     'INFO',
-    `OneBot 请求事件: type=${event.request_type}/${event.sub_type || 'add'} user=${request.userId || '-'} group=${request.groupId || '-'}`
+    `OneBot 请求事件: type=${event.request_type}/${event.sub_type || 'add'} user=${request.userId || '-'} group=${request.groupId || '-'}`,
   );
 
   return dispatchRequest(request);

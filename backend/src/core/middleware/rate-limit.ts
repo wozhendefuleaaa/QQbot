@@ -25,7 +25,7 @@ export function createRateLimiter(options: RateLimitOptions = {}) {
     max = 100, // 默认每分钟 100 次请求
     message = '请求过于频繁，请稍后再试',
     keyGenerator = (req: Request) => req.ip || req.socket.remoteAddress || 'unknown',
-    skip
+    skip,
   } = options;
 
   const store: RateLimitStore = {};
@@ -71,7 +71,7 @@ export function createRateLimiter(options: RateLimitOptions = {}) {
       }
       store[key] = {
         count: 0,
-        resetTime: now + windowMs
+        resetTime: now + windowMs,
       };
     }
 
@@ -86,7 +86,7 @@ export function createRateLimiter(options: RateLimitOptions = {}) {
       res.status(429).json({
         error: 'Too Many Requests',
         message,
-        retryAfter: Math.ceil((store[key].resetTime - now) / 1000)
+        retryAfter: Math.ceil((store[key].resetTime - now) / 1000),
       });
       return;
     }
@@ -102,7 +102,7 @@ export function createStrictRateLimiter() {
   return createRateLimiter({
     windowMs: 15 * 60 * 1000, // 15 分钟
     max: 5, // 最多 5 次尝试
-    message: '操作次数过多，请 15 分钟后再试'
+    message: '操作次数过多，请 15 分钟后再试',
   });
 }
 
@@ -115,10 +115,12 @@ export function createApiRateLimiter() {
     max: 120, // 每分钟 120 次
     skip: (req: Request) => {
       // 健康检查接口和安装进度轮询接口跳过限制
-      return req.path === '/health' ||
-             req.path === '/ready' ||
-             req.path.startsWith('/api/plugins/market/install/progress/');
-    }
+      return (
+        req.path === '/health' ||
+        req.path === '/ready' ||
+        req.path.startsWith('/api/plugins/market/install/progress/')
+      );
+    },
   });
 }
 
@@ -130,6 +132,6 @@ export function createSseRateLimiter() {
     windowMs: 60 * 1000, // 1 分钟
     max: 10, // 每分钟最多 10 次连接
     keyGenerator: (req: Request) => `sse:${req.ip || req.socket.remoteAddress || 'unknown'}`,
-    message: 'SSE 连接过于频繁，请稍后再试'
+    message: 'SSE 连接过于频繁，请稍后再试',
   });
 }

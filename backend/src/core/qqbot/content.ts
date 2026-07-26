@@ -98,7 +98,7 @@ export function parseContentTokens(content: string): MessageSegment[] {
  * `video/mp4` `voice` `file`。注意 voice/file 不是标准 MIME。
  */
 export function attachmentToSegment(
-  att: MessageAttachment
+  att: MessageAttachment,
 ): ImageSegment | RecordSegment | VideoSegment | FileSegment | null {
   const url = att.url || att.proxy_url;
   if (!url && !att.filename) return null;

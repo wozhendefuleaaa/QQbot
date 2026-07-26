@@ -87,7 +87,7 @@ function scopePath(scope: MediaScope, targetId: string, suffix: string): string 
 async function postJson<T>(
   credentials: BotCredentials,
   path: string,
-  body: Record<string, unknown>
+  body: Record<string, unknown>,
 ): Promise<T> {
   const token = await fetchAccessToken(credentials);
   const res = await fetch(`${BASE}${path}`, {
@@ -117,7 +117,7 @@ export async function uploadMediaByUrl(
   url: string,
   fileType: FileType,
   scope: MediaScope = 'user',
-  options: { srvSendMsg?: boolean; fileName?: string } = {}
+  options: { srvSendMsg?: boolean; fileName?: string } = {},
 ): Promise<UploadResult> {
   if (!/^https?:\/\//i.test(url)) {
     throw new Error(`富媒体 URL 必须以 http(s) 开头: ${url.slice(0, 80)}`);
@@ -167,7 +167,7 @@ export async function uploadMediaByBuffer(
   buffer: Buffer,
   fileName: string,
   fileType: FileType,
-  scope: MediaScope = 'user'
+  scope: MediaScope = 'user',
 ): Promise<UploadResult> {
   if (buffer.length > HARD_LIMIT) {
     throw new Error(`文件超过 200MB 硬上限：${(buffer.length / 1024 / 1024).toFixed(1)}MB`);
@@ -186,7 +186,7 @@ export async function uploadMediaByBuffer(
       md5: md5(buffer),
       sha1: crypto.createHash('sha1').update(buffer).digest('hex'),
       md5_10m: md5(buffer.subarray(0, Math.min(MD5_10M_LENGTH, buffer.length))),
-    }
+    },
   );
 
   const parts = prepare.parts ?? [];

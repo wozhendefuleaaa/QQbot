@@ -16,7 +16,7 @@ import {
   PublicBotAccount,
   QuickReply,
   StatisticsSnapshot,
-  SystemLog
+  SystemLog,
 } from '../types.js';
 import { fetchAccessToken, QQ_API_BASE } from './qqbot/auth.js';
 
@@ -57,13 +57,17 @@ export function findConversationById(id: string): Conversation | undefined {
 }
 
 export function findMessagesByConversationId(convId: string): Message[] {
-  return messagesByConversationId.get(convId) ?? messages.filter((m) => m.conversationId === convId);
+  return (
+    messagesByConversationId.get(convId) ?? messages.filter((m) => m.conversationId === convId)
+  );
 }
 
 export const nowIso = () => new Date().toISOString();
 export const id = (prefix: string) => `${prefix}_${crypto.randomUUID().slice(0, 12)}`;
-export const maskSecret = (input: string) => input.length > 4 ? `${input.slice(0, 2)}***${input.slice(-2)}` : '***';
-export const hashToken = (raw: string): string => crypto.createHash('sha256').update(raw).digest('hex');
+export const maskSecret = (input: string) =>
+  input.length > 4 ? `${input.slice(0, 2)}***${input.slice(-2)}` : '***';
+export const hashToken = (raw: string): string =>
+  crypto.createHash('sha256').update(raw).digest('hex');
 
 export const qqApiBase = process.env.QQ_API_BASE || 'https://bots.qq.com';
 export const qqGatewayUrlFromEnv = process.env.QQ_GATEWAY_URL || '';
@@ -98,7 +102,7 @@ export const platformStatus: PlatformStatus = {
   connectedAccountName: null,
   lastConnectedAt: null,
   tokenExpiresAt: null,
-  lastError: null
+  lastError: null,
 };
 
 export const appConfig: AppConfig = {
@@ -109,9 +113,9 @@ export const appConfig: AppConfig = {
   pluginPermissions: {},
   yunzaiPermission: {
     masterIds: [],
-    adminIds: []
+    adminIds: [],
   },
-  updatedAt: nowIso()
+  updatedAt: nowIso(),
 };
 
 export function toPublicAccount(account: BotAccount): PublicBotAccount {
@@ -170,8 +174,8 @@ export async function loadAccountsFromDisk() {
             x?.id &&
             x?.name &&
             ((x.platformType === 'onebot_v11' && x.onebotSelfId) ||
-              ((x.platformType === 'qq_official' || !x.platformType) && x?.appId && x?.appSecret))
-        )
+              ((x.platformType === 'qq_official' || !x.platformType) && x?.appId && x?.appSecret)),
+        ),
       );
       addPlatformLog('INFO', `已加载账号存储：${accounts.length} 个`);
     }
@@ -191,7 +195,8 @@ export async function loadAppConfigFromDisk() {
   if (parsed) {
     appConfig.webName = parsed.webName || appConfig.webName;
     appConfig.notice = parsed.notice || appConfig.notice;
-    appConfig.allowOpenApi = typeof parsed.allowOpenApi === 'boolean' ? parsed.allowOpenApi : appConfig.allowOpenApi;
+    appConfig.allowOpenApi =
+      typeof parsed.allowOpenApi === 'boolean' ? parsed.allowOpenApi : appConfig.allowOpenApi;
     appConfig.defaultIntent = Number.isFinite(Number(parsed.defaultIntent))
       ? Number(parsed.defaultIntent)
       : appConfig.defaultIntent;
@@ -207,7 +212,7 @@ export async function loadAppConfigFromDisk() {
           appConfig.pluginPermissions[rule.accountId] = {
             accountId: rule.accountId,
             groups: [],
-            disabledPlugins: {}
+            disabledPlugins: {},
           };
         }
         const perm = appConfig.pluginPermissions[rule.accountId];
@@ -239,7 +244,7 @@ export async function loadPluginsFromDisk() {
       enabled: true,
       version: '1.0.0',
       description: '示例插件：回显消息日志',
-      updatedAt: nowIso()
+      updatedAt: nowIso(),
     });
     await savePluginsToDisk();
   }
@@ -291,7 +296,7 @@ export async function loadChatDataFromDisk() {
       conversations.splice(
         0,
         conversations.length,
-        ...parsedConversations.filter((x) => x?.id && x?.accountId && x?.peerId)
+        ...parsedConversations.filter((x) => x?.id && x?.accountId && x?.peerId),
       );
     }
 
@@ -307,12 +312,15 @@ export async function loadChatDataFromDisk() {
           .map((m) =>
             m.segments
               ? m
-              : { ...m, segments: m.text ? [{ type: 'text' as const, text: m.text }] : [] }
-          )
+              : { ...m, segments: m.text ? [{ type: 'text' as const, text: m.text }] : [] },
+          ),
       );
     }
 
-    addPlatformLog('INFO', `已加载聊天存储：会话 ${conversations.length} 条，消息 ${messages.length} 条`);
+    addPlatformLog(
+      'INFO',
+      `已加载聊天存储：会话 ${conversations.length} 条，消息 ${messages.length} 条`,
+    );
     rebuildIndexes();
   } catch (error) {
     const e = error as Error;
@@ -342,8 +350,12 @@ export function syncSaveCriticalData(): void {
 export function cleanupTmpFiles(): void {
   try {
     const allPaths = [
-      conversationsFilePath, messagesFilePath, accountsFilePath,
-      appConfigFilePath, openApiTokensFilePath, pluginsFilePath,
+      conversationsFilePath,
+      messagesFilePath,
+      accountsFilePath,
+      appConfigFilePath,
+      openApiTokensFilePath,
+      pluginsFilePath,
       quickRepliesFilePath,
     ];
     for (const p of allPaths) {
@@ -385,7 +397,7 @@ export function addPlatformLog(level: LogLevel, message: string) {
     id: id('log'),
     level,
     message,
-    createdAt: nowIso()
+    createdAt: nowIso(),
   };
   platformLogs.unshift(item);
   if (platformLogs.length > 300) {
@@ -401,7 +413,7 @@ export function addSystemLog(level: LogLevel, category: SystemLog['category'], m
     level,
     category,
     message,
-    createdAt: nowIso()
+    createdAt: nowIso(),
   };
   systemLogs.unshift(item);
   if (systemLogs.length > 1000) {
@@ -419,7 +431,7 @@ export async function fetchAppAccessToken(account: BotAccount, forceRefresh = fa
   try {
     const token = await fetchAccessToken(
       { appId: account.appId, appSecret: account.appSecret },
-      forceRefresh
+      forceRefresh,
     );
     platformStatus.tokenExpiresAt = new Date(Date.now() + 7200 * 1000).toISOString();
     return token;
@@ -482,7 +494,7 @@ export function recordOutboundMessage(
   accountId: string,
   conversationId: string,
   text: string,
-  extra: OutboundMessageInput = {}
+  extra: OutboundMessageInput = {},
 ): Message {
   const segments = extra.segments ?? (text ? [{ type: 'text' as const, text }] : []);
   return appendMessage({
@@ -496,7 +508,7 @@ export function recordOutboundMessage(
     status: extra.status,
     platformMessageId: extra.platformMessageId ?? null,
     replyTo: extra.replyTo,
-    mentionedUsers: extra.mentionedUsers
+    mentionedUsers: extra.mentionedUsers,
   });
 }
 
@@ -518,10 +530,10 @@ export function ensureConversationForInboundByAccount(
   peerId: string,
   content: string,
   peerType: PeerType = 'user',
-  options?: InboundMessageOptions
+  options?: InboundMessageOptions,
 ) {
   let conv = conversations.find(
-    (c) => c.accountId === accountId && c.peerId === peerId && c.peerType === peerType
+    (c) => c.accountId === accountId && c.peerId === peerId && c.peerType === peerType,
   );
   if (!conv) {
     const label = peerType === 'group' ? '群聊' : peerType === 'channel' ? '频道' : '用户';
@@ -533,7 +545,7 @@ export function ensureConversationForInboundByAccount(
       peerName: options?.peerName || `${label} ${peerId}`,
       lastMessage: '',
       lastInboundMsgId: null,
-      updatedAt: nowIso()
+      updatedAt: nowIso(),
     });
   }
 
@@ -555,7 +567,7 @@ export function ensureConversationForInboundByAccount(
     senderId: options?.senderId,
     senderName: options?.senderName,
     replyTo: options?.replyTo,
-    mentionedUsers: options?.mentionedUsers
+    mentionedUsers: options?.mentionedUsers,
   });
 
   conv.lastMessage = content;
@@ -567,7 +579,7 @@ export function ensureConversationForInboundByAccount(
   return {
     accountId,
     conversationId: conv.id,
-    messageId: msg.id
+    messageId: msg.id,
   };
 }
 
@@ -575,9 +587,12 @@ export function ensureConversationForInbound(
   peerId: string,
   content: string,
   peerType: PeerType = 'user',
-  options?: InboundMessageOptions
+  options?: InboundMessageOptions,
 ) {
-  const accountId = platformStatus.connectedAccountId || accounts.find((a) => a.status === 'ONLINE')?.id || accounts[0]?.id;
+  const accountId =
+    platformStatus.connectedAccountId ||
+    accounts.find((a) => a.status === 'ONLINE')?.id ||
+    accounts[0]?.id;
   if (!accountId) return null;
   return ensureConversationForInboundByAccount(accountId, peerId, content, peerType, options);
 }
@@ -586,20 +601,21 @@ export function buildStatisticsSnapshot(): StatisticsSnapshot {
   const today = new Date().toISOString().slice(0, 10);
   const inboundMessages = statsInboundCount;
   const outboundMessages = statsOutboundCount;
-  
+
   // 计算会话类型分布
   const privateConvs = conversations.filter((c) => c.peerType === 'user').length;
   const groupConvs = conversations.filter((c) => c.peerType === 'group').length;
-  
+
   // 计算平台运行时间（秒）
-  const platformUptime = platformStatus.connected && platformStatus.lastConnectedAt
-    ? Math.floor((Date.now() - new Date(platformStatus.lastConnectedAt).getTime()) / 1000)
-    : 0;
-  
+  const platformUptime =
+    platformStatus.connected && platformStatus.lastConnectedAt
+      ? Math.floor((Date.now() - new Date(platformStatus.lastConnectedAt).getTime()) / 1000)
+      : 0;
+
   // 计算活跃群组和用户（按消息数量排序）
   const groupMessageCounts = new Map<string, number>();
   const userMessageCounts = new Map<string, number>();
-  
+
   for (const msg of messages) {
     if (msg.direction === 'in') {
       const conv = findConversationById(msg.conversationId);
@@ -614,7 +630,7 @@ export function buildStatisticsSnapshot(): StatisticsSnapshot {
       }
     }
   }
-  
+
   // 获取 Top 5 群组
   const topGroups = Array.from(groupMessageCounts.entries())
     .sort((a, b) => b[1] - a[1])
@@ -623,7 +639,7 @@ export function buildStatisticsSnapshot(): StatisticsSnapshot {
       const conv = findConversationById(id);
       return { id, name: conv?.peerName || id, messageCount };
     });
-  
+
   // 获取 Top 5 用户
   const topUsers = Array.from(userMessageCounts.entries())
     .sort((a, b) => b[1] - a[1])
@@ -647,6 +663,6 @@ export function buildStatisticsSnapshot(): StatisticsSnapshot {
     quickReplies: quickReplies.length,
     plugins: plugins.length,
     topGroups,
-    topUsers
+    topUsers,
   };
 }

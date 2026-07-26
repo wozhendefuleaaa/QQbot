@@ -26,37 +26,43 @@ import {
   PluginsPanelSkeleton,
   GenericSkeleton,
 } from './components/ui/skeleton';
-import type { AppConfig, MenuKey, OneBotCreateTokenResponse, PluginConfig, SystemLog } from './types';
+import type {
+  AppConfig,
+  MenuKey,
+  OneBotCreateTokenResponse,
+  PluginConfig,
+  SystemLog,
+} from './types';
 
 const HomePage = React.lazy(() =>
-  import('./modules/home/HomePage').then((m) => ({ default: m.HomePage }))
+  import('./modules/home/HomePage').then((m) => ({ default: m.HomePage })),
 );
 const AccountsPanel = React.lazy(() =>
-  import('./modules/accounts/AccountsPanel').then((m) => ({ default: m.AccountsPanel }))
+  import('./modules/accounts/AccountsPanel').then((m) => ({ default: m.AccountsPanel })),
 );
 const ChatPanel = React.lazy(() =>
-  import('./modules/chat/ChatPanel').then((m) => ({ default: m.ChatPanel }))
+  import('./modules/chat/ChatPanel').then((m) => ({ default: m.ChatPanel })),
 );
 const PlatformPanel = React.lazy(() =>
-  import('./modules/platform/PlatformPanel').then((m) => ({ default: m.PlatformPanel }))
+  import('./modules/platform/PlatformPanel').then((m) => ({ default: m.PlatformPanel })),
 );
 const ConfigPanel = React.lazy(() =>
-  import('./modules/config/ConfigPanel').then((m) => ({ default: m.ConfigPanel }))
+  import('./modules/config/ConfigPanel').then((m) => ({ default: m.ConfigPanel })),
 );
 const LogsPanel = React.lazy(() =>
-  import('./modules/logs/LogsPanel').then((m) => ({ default: m.LogsPanel }))
+  import('./modules/logs/LogsPanel').then((m) => ({ default: m.LogsPanel })),
 );
 const StatisticsPanel = React.lazy(() =>
-  import('./modules/statistics/StatisticsPanel').then((m) => ({ default: m.StatisticsPanel }))
+  import('./modules/statistics/StatisticsPanel').then((m) => ({ default: m.StatisticsPanel })),
 );
 const OpenApiPanel = React.lazy(() =>
-  import('./modules/openapi/OpenApiPanel').then((m) => ({ default: m.OpenApiPanel }))
+  import('./modules/openapi/OpenApiPanel').then((m) => ({ default: m.OpenApiPanel })),
 );
 const PluginsPanel = React.lazy(() =>
-  import('./modules/plugins/PluginsPanel').then((m) => ({ default: m.PluginsPanel }))
+  import('./modules/plugins/PluginsPanel').then((m) => ({ default: m.PluginsPanel })),
 );
 const YunzaiPanel = React.lazy(() =>
-  import('./modules/yunzai/YunzaiPanel').then((m) => ({ default: m.YunzaiPanel }))
+  import('./modules/yunzai/YunzaiPanel').then((m) => ({ default: m.YunzaiPanel })),
 );
 
 type LogType = 'all' | 'framework' | 'plugin' | 'openapi' | 'config';
@@ -133,14 +139,19 @@ function App() {
   const [newOneBotAccount, setNewOneBotAccount] = useState({ name: '', selfId: '' });
   const [oneBotTokenName, setOneBotTokenName] = useState('');
   const [createdOneBotToken, setCreatedOneBotToken] = useState<OneBotCreateTokenResponse | null>(
-    null
+    null,
   );
   const [openApiTokenName, setOpenApiTokenName] = useState('');
   const [configDraft, setConfigDraft] = useState<AppConfig | null>(null);
   const [logType, setLogType] = useState<LogType>('all');
 
-  const { accounts, createAccountMutation, createOneBotAccountMutation, createOneBotTokenMutation, toggleAccountMutation } =
-    useAccounts();
+  const {
+    accounts,
+    createAccountMutation,
+    createOneBotAccountMutation,
+    createOneBotTokenMutation,
+    toggleAccountMutation,
+  } = useAccounts();
   const {
     platformStatus,
     platformLogs,
@@ -204,7 +215,7 @@ function App() {
       createOpenApiTokenMutation,
       toggleOpenApiTokenMutation,
       deleteOpenApiTokenMutation,
-    ]
+    ],
   );
 
   const isMutating = mutations.some((m) => m.isPending);
@@ -233,7 +244,7 @@ function App() {
         onError: (err: unknown) => toast.error(`创建失败：${(err as Error).message}`),
       });
     },
-    [newAccount, createAccountMutation]
+    [newAccount, createAccountMutation],
   );
 
   const handleCreateOneBotAccount = useCallback(
@@ -251,7 +262,7 @@ function App() {
         onError: (err: unknown) => toast.error(`创建失败：${(err as Error).message}`),
       });
     },
-    [newOneBotAccount, createOneBotAccountMutation]
+    [newOneBotAccount, createOneBotAccountMutation],
   );
 
   const handleCreateOneBotToken = useCallback(
@@ -274,10 +285,10 @@ function App() {
             toast.success('Token 创建成功，请立即保存明文');
           },
           onError: (err: unknown) => toast.error(`创建失败：${(err as Error).message}`),
-        }
+        },
       );
     },
-    [selectedAccountId, oneBotTokenName, createOneBotTokenMutation]
+    [selectedAccountId, oneBotTokenName, createOneBotTokenMutation],
   );
 
   // OpenApiPanel 自己已经处理了 submit 事件，回调是无参的
@@ -296,7 +307,7 @@ function App() {
         onError: (err: unknown) => toast.error(`创建失败：${(err as Error).message}`),
       });
     },
-    [openApiTokenName, createOpenApiTokenMutation]
+    [openApiTokenName, createOpenApiTokenMutation],
   );
 
   const handleSaveConfig = useCallback(
@@ -308,7 +319,7 @@ function App() {
         onError: (err: unknown) => toast.error(`保存失败：${(err as Error).message}`),
       });
     },
-    [configDraft, saveConfigMutation]
+    [configDraft, saveConfigMutation],
   );
 
   const handleUpdatePluginConfig = useCallback(
@@ -317,18 +328,18 @@ function App() {
       queryClient.invalidateQueries({ queryKey: ['pluginConfig'] });
       toast.success('插件配置已更新');
     },
-    [queryClient]
+    [queryClient],
   );
 
   const handleLoadPluginSource = useCallback(async (id: string) => {
     return api<{ source: string; filename: string }>(
-      `/api/plugins/${encodeURIComponent(id)}/source`
+      `/api/plugins/${encodeURIComponent(id)}/source`,
     );
   }, []);
 
   const filteredLogs = useMemo<SystemLog[]>(
     () => (logType === 'all' ? logs : logs.filter((log) => log.category === logType)),
-    [logs, logType]
+    [logs, logType],
   );
 
   const renderPage = useMemo(() => {
@@ -379,9 +390,7 @@ function App() {
             createdToken={createdOneBotToken}
             onTokenNameChange={setOneBotTokenName}
             onCreateToken={handleCreateOneBotToken}
-            onConnect={() =>
-              selectedAccountId && connectPlatformMutation.mutate(selectedAccountId)
-            }
+            onConnect={() => selectedAccountId && connectPlatformMutation.mutate(selectedAccountId)}
             onDisconnect={() => disconnectPlatformMutation.mutate()}
             onRefresh={refreshPlatform}
           />

@@ -7,7 +7,7 @@ import {
   nowIso,
   platformStatus,
   saveAccountsToDisk,
-  toPublicAccount
+  toPublicAccount,
 } from '../../core/store.js';
 import { connectGateway, disconnectGateway } from '../platform/gateway.js';
 import { authMiddleware } from '../../core/middleware/auth.js';
@@ -41,7 +41,7 @@ export function registerAccountRoutes(app: Express) {
       appSecretMasked: maskSecret(appSecret),
       status: 'DISABLED',
       createdAt: nowIso(),
-      updatedAt: nowIso()
+      updatedAt: nowIso(),
     };
 
     accounts.unshift(item);
@@ -67,7 +67,7 @@ export function registerAccountRoutes(app: Express) {
       res.json(toPublicAccount(item));
       return;
     }
- 
+
     // 自动触发平台连接
     try {
       await connectGateway(item.id);

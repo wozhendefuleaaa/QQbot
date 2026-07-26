@@ -55,7 +55,11 @@ export function yunzaiSegmentToUnified(s: SegmentType): MessageSegment | null {
       return { type: 'xml', data: str(raw.data) };
 
     case 'poke':
-      return { type: 'poke', qq: raw.qq ? str(raw.qq) : undefined, id: raw.id ? str(raw.id) : undefined };
+      return {
+        type: 'poke',
+        qq: raw.qq ? str(raw.qq) : undefined,
+        id: raw.id ? str(raw.id) : undefined,
+      };
 
     case 'forward': {
       // 云崽的 forward 段可能带 id（已生成的转发），也可能带 data（节点数组）
@@ -124,7 +128,7 @@ export function yunzaiSegmentToUnified(s: SegmentType): MessageSegment | null {
                 permissionType: (Number(permission.type) || 2) as 0 | 1 | 2 | 3,
                 unsupportTips: action.unsupport_tips ? str(action.unsupport_tips) : undefined,
               };
-            }
+            },
           ),
         })),
       };
@@ -142,7 +146,7 @@ export function yunzaiSegmentToUnified(s: SegmentType): MessageSegment | null {
  * 云崽的消息内容（字符串 / 单段 / 段数组 / 嵌套数组）→ 统一段数组。
  */
 export function yunzaiToUnified(
-  message: string | SegmentType | SegmentType[] | null | undefined
+  message: string | SegmentType | SegmentType[] | null | undefined,
 ): MessageSegment[] {
   if (message === null || message === undefined) return [];
   if (typeof message === 'string') return message ? [seg.text(message)] : [];

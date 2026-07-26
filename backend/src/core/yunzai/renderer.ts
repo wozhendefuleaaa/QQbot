@@ -55,14 +55,18 @@ async function launchBrowser(): Promise<Browser | null> {
       ],
     });
     launchFailures = 0;
-    addSystemLog('INFO', 'plugin', `[云崽渲染] 浏览器已启动${executablePath ? ` (${executablePath})` : ''}`);
+    addSystemLog(
+      'INFO',
+      'plugin',
+      `[云崽渲染] 浏览器已启动${executablePath ? ` (${executablePath})` : ''}`,
+    );
     return launched;
   } catch (error) {
     launchFailures += 1;
     addSystemLog(
       'WARN',
       'plugin',
-      `[云崽渲染] 浏览器启动失败（第 ${launchFailures} 次），渲染类插件将降级为文本: ${error instanceof Error ? error.message : String(error)}`
+      `[云崽渲染] 浏览器启动失败（第 ${launchFailures} 次），渲染类插件将降级为文本: ${error instanceof Error ? error.message : String(error)}`,
     );
     return null;
   }
@@ -118,7 +122,11 @@ export type RenderConfig = {
  * 云崽的调用形如 `render('genshin', 'html/xxx/xxx', data)`，
  * 实际文件在 `<root>/plugins/<plugin>/resources/<tpl>.html`。
  */
-async function resolveTemplatePath(plugin: string, tpl: string, tplRoot?: string): Promise<string | null> {
+async function resolveTemplatePath(
+  plugin: string,
+  tpl: string,
+  tplRoot?: string,
+): Promise<string | null> {
   const root = getYunzaiRoot();
   const withExt = tpl.endsWith('.html') ? tpl : `${tpl}.html`;
 
@@ -145,7 +153,7 @@ export async function renderTemplate(
   plugin: string,
   tpl: string,
   data: unknown = {},
-  config: unknown = {}
+  config: unknown = {},
 ): Promise<ImageSegment | string | null> {
   const cfg = (config || {}) as RenderConfig;
 
@@ -200,7 +208,7 @@ export async function renderTemplate(
     addSystemLog(
       'ERROR',
       'plugin',
-      `[云崽渲染] 渲染失败 ${plugin}/${tpl}: ${error instanceof Error ? error.message : String(error)}`
+      `[云崽渲染] 渲染失败 ${plugin}/${tpl}: ${error instanceof Error ? error.message : String(error)}`,
     );
     return null;
   } finally {
@@ -219,7 +227,7 @@ async function newPage(): Promise<Page | null> {
     addSystemLog(
       'WARN',
       'plugin',
-      `[云崽渲染] 创建页面失败: ${error instanceof Error ? error.message : String(error)}`
+      `[云崽渲染] 创建页面失败: ${error instanceof Error ? error.message : String(error)}`,
     );
     browser = null;
     return null;
@@ -235,7 +243,7 @@ export async function isRendererAvailable(): Promise<boolean> {
 /** 直接把一段 HTML 截图，供不用模板的插件使用 */
 export async function renderHtml(
   html: string,
-  config: RenderConfig = {}
+  config: RenderConfig = {},
 ): Promise<ImageSegment | null> {
   const page = await newPage();
   if (!page) return null;
@@ -255,7 +263,7 @@ export async function renderHtml(
     addSystemLog(
       'ERROR',
       'plugin',
-      `[云崽渲染] HTML 渲染失败: ${error instanceof Error ? error.message : String(error)}`
+      `[云崽渲染] HTML 渲染失败: ${error instanceof Error ? error.message : String(error)}`,
     );
     return null;
   } finally {

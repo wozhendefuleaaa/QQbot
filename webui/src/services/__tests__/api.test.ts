@@ -75,10 +75,7 @@ describe('api', () => {
   });
 
   it('网络失败转成中文提示', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
-    );
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await expect(api('/api/test')).rejects.toThrow('网络连接失败，请检查网络后重试');
   });
 });
@@ -113,7 +110,9 @@ describe('apiUpload', () => {
     const listener = vi.fn();
     window.addEventListener('auth:unauthorized', listener);
 
-    await expect(apiUpload('/api/upload', new FormData())).rejects.toThrow('登录已过期，请重新登录');
+    await expect(apiUpload('/api/upload', new FormData())).rejects.toThrow(
+      '登录已过期，请重新登录',
+    );
     expect(listener).toHaveBeenCalledTimes(1);
 
     window.removeEventListener('auth:unauthorized', listener);

@@ -13,21 +13,36 @@ import {
 import { Handler } from './yunzai/handler.js';
 import { loadPythonPlugin } from './python-adapter.js';
 import {
-  PLUGINS_DIR, sharedYunzaiBot, createPluginContext, ensurePluginsDir,
-  registerCronJobs, ensurePluginRegistryEntry, persistPluginRegistryIfNeeded,
-  loadedPlugins, setHelpCommandCache, buildYunzaiMessageEvent
+  PLUGINS_DIR,
+  sharedYunzaiBot,
+  createPluginContext,
+  ensurePluginsDir,
+  registerCronJobs,
+  ensurePluginRegistryEntry,
+  persistPluginRegistryIfNeeded,
+  loadedPlugins,
+  setHelpCommandCache,
+  buildYunzaiMessageEvent,
 } from './plugin-core.js';
 import { unloadPlugin } from './plugin-lifecycle.js';
 
 /** 入口文件候选顺序；`package.json` 的 `main` 优先于这个列表 */
-const ENTRY_FILE_CANDIDATES = ['index.js', 'index.mjs', 'index.cjs', 'main.js', 'main.mjs', 'app.js', 'app.mjs'];
+const ENTRY_FILE_CANDIDATES = [
+  'index.js',
+  'index.mjs',
+  'index.cjs',
+  'main.js',
+  'main.mjs',
+  'app.js',
+  'app.mjs',
+];
 const LOADABLE_EXTENSIONS = ['.js', '.mjs', '.cjs'];
 
 /** 记录每个插件在 Handler 总线上注册的命名空间，卸载时清理 */
 const pluginHandlerNamespaces = new Map<string, string>();
 
 async function registerLoadedPlugin(plugin: Plugin, ctx: PluginContext): Promise<boolean> {
-  const registry = pluginRegistry.find(p => p.id === plugin.id);
+  const registry = pluginRegistry.find((p) => p.id === plugin.id);
   if (registry && !registry.enabled) {
     addSystemLog('INFO', 'plugin', `插件已禁用，跳过加载: ${plugin.name}`);
     return false;
@@ -57,24 +72,34 @@ function convertYunzaiPluginInstance(instance: any, pluginId: string): Plugin | 
     // 云崽语义：返回 false 表示未处理，应继续传递
     passthroughOnFalse: true,
     handler: async (_args: string[], event: MessageEvent, ctx: PluginContext) => {
-      const yunzaiEvent = buildYunzaiMessageEvent(event, ctx, event.inboundMsgId || event.message.id);
+      const yunzaiEvent = buildYunzaiMessageEvent(
+        event,
+        ctx,
+        event.inboundMsgId || event.message.id,
+      );
       instance.e = yunzaiEvent;
       return cmd.handler(yunzaiEvent);
-    }
+    },
   }));
 
   const eventHandlers = convertedPlugin.handlers.map((handlerDef) => ({
     event: handlerDef.event,
     handler: async (event: MessageEvent, ctx: PluginContext) => {
-      const yunzaiEvent = buildYunzaiMessageEvent(event, ctx, event.inboundMsgId || event.message.id);
+      const yunzaiEvent = buildYunzaiMessageEvent(
+        event,
+        ctx,
+        event.inboundMsgId || event.message.id,
+      );
       instance.e = yunzaiEvent;
       return handlerDef.handler(yunzaiEvent);
-    }
+    },
   }));
 
   const cronJobs = convertedPlugin.tasks.map((task) => ({
     pattern: task.cron,
-    handler: async () => { await task.handler(); }
+    handler: async () => {
+      await task.handler();
+    },
   }));
 
   if (commands.length === 0 && eventHandlers.length === 0 && cronJobs.length === 0) return null;
@@ -111,7 +136,9 @@ function convertYunzaiPluginInstance(instance: any, pluginId: string): Plugin | 
       }
 
       if (instance.init && typeof instance.init === 'function') {
-        try { await instance.init(); } catch (error) {
+        try {
+          await instance.init();
+        } catch (error) {
           addSystemLog('WARN', 'plugin', `插件初始化失败: ${instance.name || pluginId} - ${error}`);
         }
       }
@@ -123,7 +150,7 @@ function convertYunzaiPluginInstance(instance: any, pluginId: string): Plugin | 
         pluginHandlerNamespaces.delete(pluginId);
       }
       if (typeof instance.destroy === 'function') await instance.destroy();
-    }
+    },
   };
 }
 
@@ -145,8 +172,11 @@ function extractYunzaiInstances(module: Record<string, unknown>): Array<[string,
 
       let instance: any = null;
       if (typeof exportedValue === 'function') {
-        try { instance = new (exportedValue as new () => unknown)(); }
-        catch { continue; }
+        try {
+          instance = new (exportedValue as new () => unknown)();
+        } catch {
+          continue;
+        }
       } else if (exportedValue && typeof exportedValue === 'object') {
         instance = exportedValue;
       }
@@ -154,9 +184,12 @@ function extractYunzaiInstances(module: Record<string, unknown>): Array<[string,
 
       seenClasses.add(exportedValue);
       // default 导出用类名做 id，避免出现 `<pkg>_default` 这种没有信息量的名字
-      const id = exportName === 'default'
-        ? (typeof exportedValue === 'function' ? exportedValue.name || 'default' : 'default')
-        : exportName;
+      const id =
+        exportName === 'default'
+          ? typeof exportedValue === 'function'
+            ? exportedValue.name || 'default'
+            : 'default'
+          : exportName;
       found.push([id, instance]);
     }
   }
@@ -183,7 +216,7 @@ async function loadYunzaiPluginFile(filePath: string, packageName: string): Prom
       const plugin = convertYunzaiPluginInstance(instance, pluginId);
       if (!plugin) continue;
 
-      const registry = pluginRegistry.find(p => p.id === plugin.id);
+      const registry = pluginRegistry.find((p) => p.id === plugin.id);
       if (registry && !registry.enabled) continue;
 
       const ctx = createPluginContext(plugin.id);
@@ -216,18 +249,28 @@ async function collectJsFiles(dir: string, depth = 0): Promise<string[]> {
 async function installPackageDeps(packageDir: string, packageName: string): Promise<void> {
   const { spawn } = await import('child_process');
   await new Promise<void>((resolve) => {
-    const child = spawn('npm', ['install', '--omit=dev', '--no-audit', '--no-fund', '--legacy-peer-deps'], {
-      cwd: packageDir,
-      env: { ...process.env },
-      stdio: 'pipe',
-    });
+    const child = spawn(
+      'npm',
+      ['install', '--omit=dev', '--no-audit', '--no-fund', '--legacy-peer-deps'],
+      {
+        cwd: packageDir,
+        env: { ...process.env },
+        stdio: 'pipe',
+      },
+    );
     const timer = setTimeout(() => child.kill('SIGKILL'), 300000);
     let stderr = '';
-    child.stderr?.on('data', (chunk) => { stderr += String(chunk); });
+    child.stderr?.on('data', (chunk) => {
+      stderr += String(chunk);
+    });
     child.on('close', (code) => {
       clearTimeout(timer);
       if (code !== 0) {
-        addSystemLog('WARN', 'plugin', `插件包 ${packageName} 依赖安装失败(code=${code}): ${stderr.slice(-400)}`);
+        addSystemLog(
+          'WARN',
+          'plugin',
+          `插件包 ${packageName} 依赖安装失败(code=${code}): ${stderr.slice(-400)}`,
+        );
       } else {
         addSystemLog('INFO', 'plugin', `插件包 ${packageName} 依赖安装完成`);
       }
@@ -335,7 +378,7 @@ export async function loadPythonPluginFile(filePath: string): Promise<Plugin | n
     const plugin = await loadPythonPlugin(filePath, ctx);
     if (!plugin) return null;
 
-    const registry = pluginRegistry.find(p => p.id === plugin.id);
+    const registry = pluginRegistry.find((p) => p.id === plugin.id);
     if (registry && !registry.enabled) return null;
     if (loadedPlugins.has(plugin.id)) await unloadPlugin(plugin.id);
     if (plugin.onLoad) await plugin.onLoad(ctx);
@@ -343,9 +386,12 @@ export async function loadPythonPluginFile(filePath: string): Promise<Plugin | n
 
     if (!registry) {
       pluginRegistry.unshift({
-        id: plugin.id, name: plugin.name, enabled: true,
-        version: plugin.version, description: plugin.description,
-        updatedAt: new Date().toISOString()
+        id: plugin.id,
+        name: plugin.name,
+        enabled: true,
+        version: plugin.version,
+        description: plugin.description,
+        updatedAt: new Date().toISOString(),
       });
       await savePluginsToDisk();
     }
@@ -367,7 +413,10 @@ async function scanPluginDir(dir: string): Promise<void> {
     try {
       if (file.isDirectory()) {
         await loadPluginPackage(fullPath);
-      } else if (file.isFile() && ['.js', '.mjs', '.cjs', '.ts'].includes(path.extname(file.name))) {
+      } else if (
+        file.isFile() &&
+        ['.js', '.mjs', '.cjs', '.ts'].includes(path.extname(file.name))
+      ) {
         await loadPluginFromFile(fullPath);
       } else if (file.isFile() && file.name.endsWith('.py')) {
         await loadPythonPluginFile(fullPath);
@@ -390,7 +439,10 @@ export async function loadAllPlugins(): Promise<void> {
   const seenIds = new Set<string>();
   for (let i = pluginRegistry.length - 1; i >= 0; i--) {
     const item = pluginRegistry[i];
-    if (!item?.id || seenIds.has(item.id)) { pluginRegistry.splice(i, 1); continue; }
+    if (!item?.id || seenIds.has(item.id)) {
+      pluginRegistry.splice(i, 1);
+      continue;
+    }
     seenIds.add(item.id);
   }
 
@@ -409,7 +461,7 @@ export async function loadAllPlugins(): Promise<void> {
 export async function loadPluginFromFile(
   filePath: string,
   /** 内部使用：依赖安装后的重试标记，避免无限递归 */
-  isRetry = false
+  isRetry = false,
 ): Promise<Plugin | Plugin[] | null> {
   try {
     const module = await import(`${filePath}?t=${Date.now()}`);
@@ -427,7 +479,7 @@ export async function loadPluginFromFile(
         const pluginId = `${packageName}_${exportName}`;
         const plugin = convertYunzaiPluginInstance(instance, pluginId);
         if (!plugin) continue;
-        const registry = pluginRegistry.find(p => p.id === plugin.id);
+        const registry = pluginRegistry.find((p) => p.id === plugin.id);
         if (registry && !registry.enabled) continue;
         const ctx = createPluginContext(plugin.id);
         if (await registerLoadedPlugin(plugin, ctx)) plugins.push(plugin);
@@ -443,14 +495,16 @@ export async function loadPluginFromFile(
     if (isYunzaiPlugin(module.default) || isYunzaiPlugin(module)) {
       initYunzaiGlobals(sharedYunzaiBot);
       const emptyEvent = (await import('./yunzai/event.js')).createYunzaiEvent(
-        { author: { id: '' }, content: '' }, 'default', async () => {}
+        { author: { id: '' }, content: '' },
+        'default',
+        async () => {},
       );
       const yunzaiPlugin = await loadYunzaiPlugin(filePath, sharedYunzaiBot, emptyEvent);
       if (yunzaiPlugin) {
         const pluginId = path.basename(filePath, path.extname(filePath));
         const plugin = convertYunzaiPluginInstance(yunzaiPlugin, pluginId);
         if (!plugin) return null;
-        const registry = pluginRegistry.find(p => p.id === plugin.id);
+        const registry = pluginRegistry.find((p) => p.id === plugin.id);
         if (registry && !registry.enabled) return null;
         const ctx = createPluginContext(plugin.id);
         return (await registerLoadedPlugin(plugin, ctx)) ? plugin : null;
@@ -458,16 +512,18 @@ export async function loadPluginFromFile(
     }
 
     // ---- 标准插件 ----
-    const plugin: Plugin = module.default || module.plugin || (module.id && module.name ? module : null);
+    const plugin: Plugin =
+      module.default || module.plugin || (module.id && module.name ? module : null);
     if (!plugin || !plugin.id || !plugin.name) return null;
 
-    const registry = pluginRegistry.find(p => p.id === plugin.id);
+    const registry = pluginRegistry.find((p) => p.id === plugin.id);
     if (registry && !registry.enabled) return null;
     const ctx = createPluginContext(plugin.id);
     return (await registerLoadedPlugin(plugin, ctx)) ? plugin : null;
   } catch (error) {
     const errorMessage = String(error);
-    const isDependencyError = errorMessage.includes('Cannot find package') ||
+    const isDependencyError =
+      errorMessage.includes('Cannot find package') ||
       errorMessage.includes('MODULE_NOT_FOUND') ||
       errorMessage.includes('Error: Cannot find module');
 

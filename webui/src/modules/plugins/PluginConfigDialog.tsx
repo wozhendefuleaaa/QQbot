@@ -16,7 +16,12 @@ type PluginConfigDialogProps = {
   onUpdateConfig: (config: Partial<PluginConfig>) => Promise<void>;
 };
 
-export function PluginConfigDialog({ config, open, onOpenChange, onUpdateConfig }: PluginConfigDialogProps) {
+export function PluginConfigDialog({
+  config,
+  open,
+  onOpenChange,
+  onUpdateConfig,
+}: PluginConfigDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
@@ -49,7 +54,10 @@ export function PluginConfigDialog({ config, open, onOpenChange, onUpdateConfig 
                 value={config.adminUserIds.join(', ')}
                 onChange={(e) =>
                   onUpdateConfig({
-                    adminUserIds: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                    adminUserIds: e.target.value
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean),
                   })
                 }
                 placeholder="user1, user2"

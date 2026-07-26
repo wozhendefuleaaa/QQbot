@@ -37,7 +37,14 @@ describe('parseCQ', () => {
   it('解析图片并保留 url', () => {
     const segments = parseCQ('[CQ:image,file=abc.jpg,url=https://x.test/a.jpg]');
     expect(segments).toEqual([
-      { type: 'image', url: 'https://x.test/a.jpg', file: 'abc.jpg', summary: undefined, sub: undefined, size: undefined },
+      {
+        type: 'image',
+        url: 'https://x.test/a.jpg',
+        file: 'abc.jpg',
+        summary: undefined,
+        sub: undefined,
+        size: undefined,
+      },
     ]);
   });
 
@@ -98,7 +105,12 @@ describe('toCQ', () => {
   });
 
   it('往返：parseCQ(toCQ(x)) 保持段类型序列', () => {
-    const input = [seg.text('hi '), seg.at('123'), seg.text(' 看'), seg.image('https://x.test/a.png')];
+    const input = [
+      seg.text('hi '),
+      seg.at('123'),
+      seg.text(' 看'),
+      seg.image('https://x.test/a.png'),
+    ];
     const roundTripped = parseCQ(toCQ(input));
     expect(roundTripped.map((s) => s.type)).toEqual(['text', 'at', 'text', 'image']);
   });

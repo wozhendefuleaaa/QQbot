@@ -95,7 +95,9 @@ export function LocalPluginDetailDialog({
               <div className="flex items-center gap-2 text-sm">
                 <Package className="w-4 h-4 text-muted-foreground" />
                 <span className="text-muted-foreground">版本:</span>
-                <Badge variant="outline" className="text-xs">v{plugin.version}</Badge>
+                <Badge variant="outline" className="text-xs">
+                  v{plugin.version}
+                </Badge>
               </div>
             )}
             {plugin.author && (

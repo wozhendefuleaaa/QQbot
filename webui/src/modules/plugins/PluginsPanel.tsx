@@ -85,19 +85,19 @@ export function PluginsPanel({
   // 搜索和筛选状态
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'enabled' | 'disabled'>('all');
-  
+
   // UI 状态
   const [selectedPlugin, setSelectedPlugin] = useState<PluginInfo | null>(null);
   const [showConfig, setShowConfig] = useState(false);
   const [expandedPlugins, setExpandedPlugins] = useState<Set<string>>(new Set());
   const [reloading, setReloading] = useState<string | null>(null);
-  
+
   // 上传对话框状态
   const [showUploadDialog, setShowUploadDialog] = useState(false);
   const [uploadFilename, setUploadFilename] = useState('');
   const [uploadContent, setUploadContent] = useState('');
   const [uploading, setUploading] = useState(false);
-  
+
   // 代码编辑器状态
   const [showEditorDialog, setShowEditorDialog] = useState(false);
   const [editorPlugin, setEditorPlugin] = useState<PluginInfo | null>(null);
@@ -218,7 +218,7 @@ export function PluginsPanel({
             'flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors',
             activeTab === 'installed'
               ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
+              : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300',
           )}
         >
           <Puzzle className="w-4 h-4" />
@@ -233,7 +233,7 @@ export function PluginsPanel({
             'flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors',
             activeTab === 'market'
               ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
+              : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300',
           )}
         >
           <Store className="w-4 h-4" />
@@ -245,7 +245,7 @@ export function PluginsPanel({
             'flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors',
             activeTab === 'health'
               ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
+              : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300',
           )}
         >
           <Activity className="w-4 h-4" />
@@ -256,7 +256,7 @@ export function PluginsPanel({
       {/* 插件市场标签页 */}
       {activeTab === 'market' && (
         <PluginMarketTab
-          installedPluginIds={plugins.map(p => p.id)}
+          installedPluginIds={plugins.map((p) => p.id)}
           onInstallComplete={() => {
             // 刷新插件列表 - 可以通过重新加载页面或调用父组件回调
             window.location.reload();
@@ -278,7 +278,7 @@ export function PluginsPanel({
                 '点击「新建插件」可以从模板开始创建自己的插件',
                 '也可以「上传插件」导入已有的插件文件（.js 或 .ts）',
                 '启用插件后，机器人会自动加载插件的功能',
-                '切换到「插件市场」标签页可以发现更多精彩插件'
+                '切换到「插件市场」标签页可以发现更多精彩插件',
               ]}
               title="🧩 插件使用指南"
             />

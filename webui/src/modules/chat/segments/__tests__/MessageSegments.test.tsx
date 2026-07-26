@@ -23,7 +23,7 @@ describe('MessageSegments', () => {
     render(
       <MessageSegments
         segments={[{ type: 'image', url: 'https://x.test/a.png', summary: '测试图' }]}
-      />
+      />,
     );
     const img = screen.getByAltText('测试图');
     expect(img).toBeInTheDocument();
@@ -35,7 +35,7 @@ describe('MessageSegments', () => {
     render(<MessageSegments segments={[{ type: 'image', file: 'base64://aGVsbG8=' }]} />);
     expect(screen.getByAltText('图片消息')).toHaveAttribute(
       'src',
-      'data:image/png;base64,aGVsbG8='
+      'data:image/png;base64,aGVsbG8=',
     );
   });
 
@@ -46,7 +46,7 @@ describe('MessageSegments', () => {
           { type: 'at', qq: '123', name: '小明' },
           { type: 'at', qq: 'all' },
         ]}
-      />
+      />,
     );
     expect(screen.getByText('@小明')).toBeInTheDocument();
     expect(screen.getByText('@全体成员')).toBeInTheDocument();
@@ -56,18 +56,21 @@ describe('MessageSegments', () => {
     render(
       <MessageSegments
         segments={[{ type: 'file', name: 'report.zip', size: 2048, url: 'https://x.test/r.zip' }]}
-      />
+      />,
     );
     expect(screen.getByText('report.zip')).toBeInTheDocument();
     expect(screen.getByText('2.0 KB')).toBeInTheDocument();
-    expect(screen.getByLabelText('下载 report.zip')).toHaveAttribute('href', 'https://x.test/r.zip');
+    expect(screen.getByLabelText('下载 report.zip')).toHaveAttribute(
+      'href',
+      'https://x.test/r.zip',
+    );
   });
 
   it('语音段带 ASR 转写文本', () => {
     render(
       <MessageSegments
         segments={[{ type: 'record', url: 'https://x.test/v.silk', asrText: '你好' }]}
-      />
+      />,
     );
     expect(screen.getByText('语音')).toBeInTheDocument();
     expect(screen.getByText(/识别文本：你好/)).toBeInTheDocument();
@@ -116,15 +119,18 @@ describe('MessageSegments', () => {
 
   it('reply 段不在正文中产生内容（引用在气泡顶部单独渲染）', () => {
     const { container } = render(
-      <MessageSegments segments={[{ type: 'reply', id: 'M1' }, { type: 'text', text: 'ok' }]} />
+      <MessageSegments
+        segments={[
+          { type: 'reply', id: 'M1' },
+          { type: 'text', text: 'ok' },
+        ]}
+      />,
     );
     expect(container.textContent).toBe('ok');
   });
 
   it('未知段显示标签而不是崩溃', () => {
-    render(
-      <MessageSegments segments={[{ type: 'unknown', raw: { foo: 1 }, label: 'mystery' }]} />
-    );
+    render(<MessageSegments segments={[{ type: 'unknown', raw: { foo: 1 }, label: 'mystery' }]} />);
     expect(screen.getByText('mystery')).toBeInTheDocument();
   });
 });

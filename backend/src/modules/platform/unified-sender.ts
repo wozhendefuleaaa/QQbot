@@ -14,11 +14,7 @@ import {
 import type { KeyboardPayload } from '../../core/qqbot/types.js';
 import { MessageBuilder } from '../../core/qqbot/segment.js';
 import { sendSegmentsToQQ, type QQTargetType } from '../../core/qqbot/send-segments.js';
-import {
-  toOneBotSegments,
-  toPlainText,
-  type MessageSegment,
-} from '../../core/message/index.js';
+import { toOneBotSegments, toPlainText, type MessageSegment } from '../../core/message/index.js';
 import { readFile } from 'fs/promises';
 
 export type UnifiedSendResult = {
@@ -77,7 +73,7 @@ export async function sendTextMessage(
   targetId: string,
   text: string,
   replyMessageId?: string,
-  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user',
 ): Promise<UnifiedSendResult> {
   if (getPlatformType(account) === 'onebot_v11') {
     // 引用回复必须构造 reply 段。旧实现设置的是 `auto_escape`，
@@ -87,9 +83,8 @@ export async function sendTextMessage(
     if (replyMessageId) message.push({ type: 'reply', data: { id: replyMessageId } });
     message.push({ type: 'text', data: { text } });
 
-    const params: Record<string, unknown> = targetType === 'group'
-      ? { group_id: targetId, message }
-      : { user_id: targetId, message };
+    const params: Record<string, unknown> =
+      targetType === 'group' ? { group_id: targetId, message } : { user_id: targetId, message };
 
     const action = targetType === 'group' ? 'send_group_msg' : 'send_private_msg';
     const response = await callOneBotAction(account.id, action, params);
@@ -98,7 +93,10 @@ export async function sendTextMessage(
     }
 
     const platformMessageId = extractOneBotMessageId(response.data);
-    addPlatformLog('INFO', `OneBot 消息发送成功: account=${account.name} target=${targetId} type=${targetType}`);
+    addPlatformLog(
+      'INFO',
+      `OneBot 消息发送成功: account=${account.name} target=${targetId} type=${targetType}`,
+    );
     return { mode: 'onebot_v11', platformMessageId };
   }
 
@@ -113,10 +111,12 @@ export async function recallPlatformMessage(
   account: BotAccount,
   targetId: string,
   messageId: string,
-  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user'
+  targetType: 'user' | 'group' | 'channel' | 'dms' = 'user',
 ): Promise<UnifiedRecallResult> {
   if (getPlatformType(account) === 'onebot_v11') {
-    const normalizedMessageId: string | number = /^\d+$/.test(messageId) ? Number(messageId) : messageId;
+    const normalizedMessageId: string | number = /^\d+$/.test(messageId)
+      ? Number(messageId)
+      : messageId;
     const response = await callOneBotAction(account.id, 'delete_msg', {
       message_id: normalizedMessageId,
     });
@@ -137,7 +137,7 @@ export async function uploadPlatformImage(
   targetId: string,
   fileBuffer: Buffer,
   fileName: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<UnifiedImageUploadResult> {
   if (getPlatformType(account) === 'onebot_v11') {
     const fileBase64 = fileBuffer.toString('base64');
@@ -155,13 +155,14 @@ export async function sendPlatformImageMessage(
   account: BotAccount,
   targetId: string,
   fileInfo: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<UnifiedImageSendResult> {
   if (getPlatformType(account) === 'onebot_v11') {
     const action = targetType === 'group' ? 'send_group_msg' : 'send_private_msg';
-    const params: Record<string, unknown> = targetType === 'group'
-      ? { group_id: targetId, message: [{ type: 'image', data: { file: fileInfo } }] }
-      : { user_id: targetId, message: [{ type: 'image', data: { file: fileInfo } }] };
+    const params: Record<string, unknown> =
+      targetType === 'group'
+        ? { group_id: targetId, message: [{ type: 'image', data: { file: fileInfo } }] }
+        : { user_id: targetId, message: [{ type: 'image', data: { file: fileInfo } }] };
 
     const response = await callOneBotAction(account.id, action, params);
     if (response.status !== 'ok') {
@@ -192,7 +193,7 @@ export async function sendPlatformMarkdown(
   targetId: string,
   markdown: { custom_template_id?: string; params?: Array<{ key: string; values: string[] }> },
   msgId?: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<{ success: boolean }> {
   if (account.platformType === 'onebot_v11') {
     addPlatformLog('WARN', 'OneBot 不支持 Markdown 消息');
@@ -205,7 +206,7 @@ export async function sendPlatformMarkdown(
       targetId,
       markdown,
       msgId,
-      targetType
+      targetType,
     );
     addPlatformLog('INFO', `Markdown 消息发送成功: target=${targetId}`);
     return { success: true };
@@ -223,7 +224,7 @@ export async function sendPlatformArk(
   targetId: string,
   ark: { template_id: number; kv: Array<{ key: string; value?: string }> },
   msgId?: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<{ success: boolean }> {
   if (account.platformType === 'onebot_v11') {
     addPlatformLog('WARN', 'OneBot 不支持 Ark 消息');
@@ -236,7 +237,7 @@ export async function sendPlatformArk(
       targetId,
       ark,
       msgId,
-      targetType
+      targetType,
     );
     addPlatformLog('INFO', `Ark 消息发送成功: target=${targetId}`);
     return { success: true };
@@ -248,14 +249,14 @@ export async function sendPlatformArk(
 
 /**
  * 使用 MessageBuilder 发送消息 (QQ Official)
- * 
+ *
  * 支持链式API构建复杂消息：文本 + @ + 表情 + 回复等
  */
 export async function sendPlatformMessage(
   account: BotAccount,
   targetId: string,
   builder: MessageBuilder,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<{ success: boolean; messageId?: string | null }> {
   if (account.platformType === 'onebot_v11') {
     const text = builder.buildText();
@@ -282,14 +283,14 @@ export async function sendPlatformMessage(
         targetId,
         request.markdown!,
         request.msg_id,
-        targetType
+        targetType,
       );
     } else if (request.msg_type === 7) {
       result = await sdkSendMedia(
         { appId: account.appId, appSecret: account.appSecret },
         targetId,
         request.media!.file_info,
-        targetType
+        targetType,
       );
     } else {
       // 处理文本消息（可能带 keyboard）
@@ -300,10 +301,16 @@ export async function sendPlatformMessage(
           request.keyboard,
           request.content || '',
           request.msg_id,
-          targetType
+          targetType,
         );
       } else {
-        result = await trySendToQQ(account, targetId, request.content || '', request.msg_id, targetType) as any;
+        result = (await trySendToQQ(
+          account,
+          targetId,
+          request.content || '',
+          request.msg_id,
+          targetType,
+        )) as any;
       }
     }
 
@@ -323,7 +330,7 @@ export async function uploadPlatformMedia(
   targetId: string,
   fileBuffer: Buffer,
   fileName: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<{ success: boolean; fileInfo?: string }> {
   if (account.platformType === 'onebot_v11') {
     const fileBase64 = fileBuffer.toString('base64');
@@ -336,7 +343,7 @@ export async function uploadPlatformMedia(
       targetId,
       fileBuffer,
       fileName,
-      targetType
+      targetType,
     );
     return { success: true, fileInfo };
   } catch (error: any) {
@@ -347,7 +354,7 @@ export async function uploadPlatformMedia(
 
 /**
  * 发送键盘按钮消息 (QQ Official)
- * 
+ *
  * @param content 可选文本内容，键盘按钮会附带文本一起发送
  */
 export async function sendPlatformKeyboard(
@@ -356,7 +363,7 @@ export async function sendPlatformKeyboard(
   keyboard: KeyboardPayload,
   content?: string,
   msgId?: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<{ success: boolean }> {
   if (account.platformType === 'onebot_v11') {
     addPlatformLog('WARN', 'OneBot 不支持键盘消息');
@@ -370,7 +377,7 @@ export async function sendPlatformKeyboard(
       keyboard,
       content,
       msgId,
-      targetType
+      targetType,
     );
     addPlatformLog('INFO', `键盘消息发送成功: target=${targetId}`);
     return { success: true };
@@ -382,7 +389,7 @@ export async function sendPlatformKeyboard(
 
 /**
  * 发送 Markdown + 键盘组合消息 (QQ Official)
- * 
+ *
  * 官方支持 Markdown 消息附加按钮组件
  */
 export async function sendPlatformMarkdownWithKeyboard(
@@ -391,7 +398,7 @@ export async function sendPlatformMarkdownWithKeyboard(
   markdown: { custom_template_id?: string; params?: Array<{ key: string; values: string[] }> },
   keyboard: KeyboardPayload,
   msgId?: string,
-  targetType: 'user' | 'group' = 'user'
+  targetType: 'user' | 'group' = 'user',
 ): Promise<{ success: boolean }> {
   if (account.platformType === 'onebot_v11') {
     addPlatformLog('WARN', 'OneBot 不支持 Markdown/键盘消息');
@@ -405,7 +412,7 @@ export async function sendPlatformMarkdownWithKeyboard(
       markdown,
       keyboard,
       msgId,
-      targetType
+      targetType,
     );
     addPlatformLog('INFO', `Markdown+键盘消息发送成功: target=${targetId}`);
     return { success: true };
@@ -451,19 +458,24 @@ export async function sendPlatformSegments(
     targetType?: 'user' | 'group' | 'channel' | 'dm';
     replyMsgId?: string;
     eventId?: string;
-  } = {}
+  } = {},
 ): Promise<SendSegmentsResult> {
   const targetType = options.targetType ?? 'user';
 
   if (!segments.length) {
-    return { mode: getPlatformType(account), success: true, platformMessageId: null, unsupported: [] };
+    return {
+      mode: getPlatformType(account),
+      success: true,
+      platformMessageId: null,
+      unsupported: [],
+    };
   }
 
   if (getPlatformType(account) === 'onebot_v11') {
     const message = toOneBotSegments(
       options.replyMsgId && !segments.some((s) => s.type === 'reply')
         ? [{ type: 'reply' as const, id: options.replyMsgId }, ...segments]
-        : segments
+        : segments,
     );
 
     // QQ 官方独有的段在 OneBot 侧没有对应表示，降级成文本追加
@@ -485,7 +497,10 @@ export async function sendPlatformSegments(
 
     const response = await callOneBotAction(account.id, action, params);
     if (response.status !== 'ok') {
-      addPlatformLog('ERROR', `OneBot 段消息发送失败: ${response.msg || response.wording || action}`);
+      addPlatformLog(
+        'ERROR',
+        `OneBot 段消息发送失败: ${response.msg || response.wording || action}`,
+      );
       return { mode: 'onebot_v11', success: false, platformMessageId: null, unsupported };
     }
 
@@ -503,13 +518,13 @@ export async function sendPlatformSegments(
       targetId,
       targetType as QQTargetType,
       segments,
-      { msgId: options.replyMsgId, eventId: options.eventId, readLocalFile: readLocalFileSafe }
+      { msgId: options.replyMsgId, eventId: options.eventId, readLocalFile: readLocalFileSafe },
     );
 
     if (result.unsupported.length) {
       addPlatformLog(
         'WARN',
-        `QQ 官方不支持以下消息段，已降级为文本: ${result.unsupported.join(', ')}`
+        `QQ 官方不支持以下消息段，已降级为文本: ${result.unsupported.join(', ')}`,
       );
     }
 
@@ -522,7 +537,7 @@ export async function sendPlatformSegments(
   } catch (error) {
     addPlatformLog(
       'ERROR',
-      `QQ 段消息发送失败: ${error instanceof Error ? error.message : String(error)}`
+      `QQ 段消息发送失败: ${error instanceof Error ? error.message : String(error)}`,
     );
     return { mode: 'qq_official', success: false, platformMessageId: null, unsupported: [] };
   }

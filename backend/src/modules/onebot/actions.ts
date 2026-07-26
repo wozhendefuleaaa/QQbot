@@ -23,7 +23,7 @@ async function call<T>(
   accountId: string,
   action: string,
   params: Record<string, unknown> = {},
-  timeoutMs?: number
+  timeoutMs?: number,
 ): Promise<T | null> {
   const response = await callOneBotAction(accountId, action, params, timeoutMs);
   return ok(response) ? ((response.data ?? null) as T | null) : null;
@@ -34,7 +34,7 @@ async function call<T>(
 export async function sendMsg(
   accountId: string,
   target: { groupId?: string | number; userId?: string | number },
-  segments: MessageSegment[]
+  segments: MessageSegment[],
 ): Promise<string | null> {
   const message = toOneBotSegments(segments);
   const params: Record<string, unknown> = { message };
@@ -69,7 +69,7 @@ export function getMsg(accountId: string, messageId: string | number) {
 export async function sendForwardMsg(
   accountId: string,
   target: { groupId?: string | number; userId?: string | number },
-  nodes: MessageSegment[]
+  nodes: MessageSegment[],
 ): Promise<string | null> {
   const messages = toOneBotSegments(nodes);
   if (target.groupId !== undefined) {
@@ -83,7 +83,7 @@ export async function sendForwardMsg(
     const data = await call<{ message_id?: string | number }>(
       accountId,
       'send_private_forward_msg',
-      { user_id: num(target.userId), messages }
+      { user_id: num(target.userId), messages },
     );
     return data?.message_id !== undefined ? String(data.message_id) : null;
   }
@@ -96,24 +96,24 @@ export async function setGroupBan(
   accountId: string,
   groupId: string | number,
   userId: string | number,
-  duration = 30 * 60
+  duration = 30 * 60,
 ): Promise<boolean> {
   return ok(
     await callOneBotAction(accountId, 'set_group_ban', {
       group_id: num(groupId),
       user_id: num(userId),
       duration,
-    })
+    }),
   );
 }
 
 export async function setGroupWholeBan(
   accountId: string,
   groupId: string | number,
-  enable = true
+  enable = true,
 ): Promise<boolean> {
   return ok(
-    await callOneBotAction(accountId, 'set_group_whole_ban', { group_id: num(groupId), enable })
+    await callOneBotAction(accountId, 'set_group_whole_ban', { group_id: num(groupId), enable }),
   );
 }
 
@@ -121,14 +121,14 @@ export async function setGroupKick(
   accountId: string,
   groupId: string | number,
   userId: string | number,
-  rejectAddRequest = false
+  rejectAddRequest = false,
 ): Promise<boolean> {
   return ok(
     await callOneBotAction(accountId, 'set_group_kick', {
       group_id: num(groupId),
       user_id: num(userId),
       reject_add_request: rejectAddRequest,
-    })
+    }),
   );
 }
 
@@ -136,14 +136,14 @@ export async function setGroupCard(
   accountId: string,
   groupId: string | number,
   userId: string | number,
-  card: string
+  card: string,
 ): Promise<boolean> {
   return ok(
     await callOneBotAction(accountId, 'set_group_card', {
       group_id: num(groupId),
       user_id: num(userId),
       card,
-    })
+    }),
   );
 }
 
@@ -151,27 +151,27 @@ export async function setGroupAdmin(
   accountId: string,
   groupId: string | number,
   userId: string | number,
-  enable = true
+  enable = true,
 ): Promise<boolean> {
   return ok(
     await callOneBotAction(accountId, 'set_group_admin', {
       group_id: num(groupId),
       user_id: num(userId),
       enable,
-    })
+    }),
   );
 }
 
 export async function setGroupLeave(
   accountId: string,
   groupId: string | number,
-  isDismiss = false
+  isDismiss = false,
 ): Promise<boolean> {
   return ok(
     await callOneBotAction(accountId, 'set_group_leave', {
       group_id: num(groupId),
       is_dismiss: isDismiss,
-    })
+    }),
   );
 }
 
@@ -179,14 +179,14 @@ export async function setGroupSpecialTitle(
   accountId: string,
   groupId: string | number,
   userId: string | number,
-  specialTitle: string
+  specialTitle: string,
 ): Promise<boolean> {
   return ok(
     await callOneBotAction(accountId, 'set_group_special_title', {
       group_id: num(groupId),
       user_id: num(userId),
       special_title: specialTitle,
-    })
+    }),
   );
 }
 
@@ -232,7 +232,7 @@ export function getGroupMemberInfo(
   accountId: string,
   groupId: string | number,
   userId: string | number,
-  noCache = false
+  noCache = false,
 ) {
   return call<OneBotGroupMember>(accountId, 'get_group_member_info', {
     group_id: num(groupId),
@@ -249,7 +249,7 @@ export function getStrangerInfo(accountId: string, userId: string | number, noCa
   return call<{ user_id: number; nickname?: string; sex?: string; age?: number }>(
     accountId,
     'get_stranger_info',
-    { user_id: num(userId), no_cache: noCache }
+    { user_id: num(userId), no_cache: noCache },
   );
 }
 
@@ -264,7 +264,7 @@ export function getStatus(accountId: string) {
 export function getVersionInfo(accountId: string) {
   return call<{ app_name?: string; app_version?: string; protocol_version?: string }>(
     accountId,
-    'get_version_info'
+    'get_version_info',
   );
 }
 
@@ -274,11 +274,9 @@ export async function setFriendAddRequest(
   accountId: string,
   flag: string,
   approve: boolean,
-  remark?: string
+  remark?: string,
 ): Promise<boolean> {
-  return ok(
-    await callOneBotAction(accountId, 'set_friend_add_request', { flag, approve, remark })
-  );
+  return ok(await callOneBotAction(accountId, 'set_friend_add_request', { flag, approve, remark }));
 }
 
 export async function setGroupAddRequest(
@@ -286,7 +284,7 @@ export async function setGroupAddRequest(
   flag: string,
   subType: 'add' | 'invite',
   approve: boolean,
-  reason?: string
+  reason?: string,
 ): Promise<boolean> {
   return ok(
     await callOneBotAction(accountId, 'set_group_add_request', {
@@ -294,6 +292,6 @@ export async function setGroupAddRequest(
       sub_type: subType,
       approve,
       reason,
-    })
+    }),
   );
 }

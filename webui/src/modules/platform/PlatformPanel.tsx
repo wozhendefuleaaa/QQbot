@@ -1,5 +1,12 @@
 import { FormEvent, useMemo, useState } from 'react';
-import { OneBotConnectionInfo, OneBotCreateTokenResponse, OneBotStatusOverview, PlatformLog, PlatformStatus, BotAccount } from '../../types';
+import {
+  OneBotConnectionInfo,
+  OneBotCreateTokenResponse,
+  OneBotStatusOverview,
+  PlatformLog,
+  PlatformStatus,
+  BotAccount,
+} from '../../types';
 import { fmtTime } from '../../services/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -42,20 +49,21 @@ export function PlatformPanel({
 
   const officialAccounts = useMemo(
     () => accounts.filter((account) => (account.platformType || 'qq_official') === 'qq_official'),
-    [accounts]
+    [accounts],
   );
 
   const oneBotAccounts = useMemo(
     () => accounts.filter((account) => account.platformType === 'onebot_v11'),
-    [accounts]
+    [accounts],
   );
 
   const selectedAccount = useMemo(
     () => accounts.find((account) => account.id === selectedAccountId) || null,
-    [accounts, selectedAccountId]
+    [accounts, selectedAccountId],
   );
 
-  const selectedOneBotAccount = selectedAccount?.platformType === 'onebot_v11' ? selectedAccount : null;
+  const selectedOneBotAccount =
+    selectedAccount?.platformType === 'onebot_v11' ? selectedAccount : null;
 
   const getConnectionStatus = (): 'success' | 'warning' | 'error' | 'loading' => {
     if (platformStatus.connected) return 'success';
@@ -113,7 +121,11 @@ export function PlatformPanel({
             <CardContent className="space-y-4">
               <div className="flex flex-wrap gap-3">
                 <HelpTooltip content="连接到 QQ 官方机器人平台，开始接收消息" position="top">
-                  <Button onClick={onConnect} className="gap-2" disabled={officialAccounts.length === 0}>
+                  <Button
+                    onClick={onConnect}
+                    className="gap-2"
+                    disabled={officialAccounts.length === 0}
+                  >
                     <span>🔗</span> 连接 QQ 平台
                   </Button>
                 </HelpTooltip>
@@ -138,7 +150,13 @@ export function PlatformPanel({
                   <div className="mt-1">
                     <StatusBadge
                       status={getConnectionStatus()}
-                      text={platformStatus.connected ? '已连接' : platformStatus.connecting ? '连接中' : '未连接'}
+                      text={
+                        platformStatus.connected
+                          ? '已连接'
+                          : platformStatus.connecting
+                            ? '连接中'
+                            : '未连接'
+                      }
                       pulse={platformStatus.connected || platformStatus.connecting}
                     />
                   </div>
@@ -176,7 +194,9 @@ export function PlatformPanel({
                     <span className="text-sm text-black">最近错误</span>
                     <HelpTooltip content="如果连接失败，这里会显示错误信息" position="top" />
                   </div>
-                  <p className="mt-1 font-medium text-destructive break-all">{platformStatus.lastError || '-'}</p>
+                  <p className="mt-1 font-medium text-destructive break-all">
+                    {platformStatus.lastError || '-'}
+                  </p>
                 </div>
               </div>
             </CardContent>
@@ -239,7 +259,10 @@ export function PlatformPanel({
             <CardHeader>
               <div className="flex items-center gap-2">
                 <CardTitle>OneBot v11 总览</CardTitle>
-                <HelpTooltip content="展示 OneBot v11 反向 WebSocket 的启用、在线与 Token 使用情况" position="right" />
+                <HelpTooltip
+                  content="展示 OneBot v11 反向 WebSocket 的启用、在线与 Token 使用情况"
+                  position="right"
+                />
               </div>
               <CardDescription>适用于反向 WebSocket 接入的 OneBot 机器人客户端</CardDescription>
             </CardHeader>
@@ -268,7 +291,9 @@ export function PlatformPanel({
                 </div>
                 <div className="p-4 rounded-lg border bg-card">
                   <p className="text-sm text-black">已启用</p>
-                  <p className="mt-1 text-2xl font-semibold">{oneBotStatus?.enabledAccounts || 0}</p>
+                  <p className="mt-1 text-2xl font-semibold">
+                    {oneBotStatus?.enabledAccounts || 0}
+                  </p>
                 </div>
                 <div className="p-4 rounded-lg border bg-card">
                   <p className="text-sm text-black">在线账号</p>
@@ -276,7 +301,9 @@ export function PlatformPanel({
                 </div>
                 <div className="p-4 rounded-lg border bg-card">
                   <p className="text-sm text-black">活动连接</p>
-                  <p className="mt-1 text-2xl font-semibold">{oneBotStatus?.totalConnections || 0}</p>
+                  <p className="mt-1 text-2xl font-semibold">
+                    {oneBotStatus?.totalConnections || 0}
+                  </p>
                 </div>
                 <div className="p-4 rounded-lg border bg-card">
                   <p className="text-sm text-black">有效 Token</p>
@@ -284,7 +311,9 @@ export function PlatformPanel({
                 </div>
                 <div className="p-4 rounded-lg border bg-card">
                   <p className="text-sm text-black">最近事件</p>
-                  <p className="mt-1 text-sm font-medium break-words">{fmtTime(oneBotStatus?.lastEventAt || null)}</p>
+                  <p className="mt-1 text-sm font-medium break-words">
+                    {fmtTime(oneBotStatus?.lastEventAt || null)}
+                  </p>
                 </div>
               </div>
             </CardContent>
@@ -294,7 +323,10 @@ export function PlatformPanel({
             <CardHeader>
               <div className="flex items-center gap-2">
                 <CardTitle>创建 OneBot Token</CardTitle>
-                <HelpTooltip content="为已选中的 OneBot 账号创建 Bearer Token，明文仅返回一次，请及时保存" position="right" />
+                <HelpTooltip
+                  content="为已选中的 OneBot 账号创建 Bearer Token，明文仅返回一次，请及时保存"
+                  position="right"
+                />
               </div>
               <CardDescription>当前选中账号必须是 OneBot v11 且建议先启动</CardDescription>
             </CardHeader>
@@ -303,11 +335,23 @@ export function PlatformPanel({
                 <div className="p-4 rounded-lg border bg-muted/40">
                   <p className="text-sm text-black">当前选中账号</p>
                   <div className="mt-2 space-y-1">
-                    <p className="font-medium">{selectedOneBotAccount?.name || '未选中 OneBot 账号'}</p>
-                    <p className="text-sm text-black">Self ID: {selectedOneBotAccount?.onebotSelfId || '-'}</p>
+                    <p className="font-medium">
+                      {selectedOneBotAccount?.name || '未选中 OneBot 账号'}
+                    </p>
+                    <p className="text-sm text-black">
+                      Self ID: {selectedOneBotAccount?.onebotSelfId || '-'}
+                    </p>
                     <div className="pt-1">
-                      <Badge variant={selectedOneBotAccount?.status === 'ONLINE' ? 'success' : 'secondary'}>
-                        {selectedOneBotAccount?.status === 'ONLINE' ? '已启用' : selectedOneBotAccount ? '未启用' : '不可用'}
+                      <Badge
+                        variant={
+                          selectedOneBotAccount?.status === 'ONLINE' ? 'success' : 'secondary'
+                        }
+                      >
+                        {selectedOneBotAccount?.status === 'ONLINE'
+                          ? '已启用'
+                          : selectedOneBotAccount
+                            ? '未启用'
+                            : '不可用'}
                       </Badge>
                     </div>
                   </div>
@@ -336,8 +380,12 @@ export function PlatformPanel({
                     <p className="font-medium text-green-700 dark:text-green-300">Token 创建成功</p>
                   </div>
                   <p className="text-sm text-black">名称：{createdToken.item.name}</p>
-                  <p className="text-sm text-black">请立即保存以下 Bearer Token，页面刷新后将无法再次查看：</p>
-                  <code className="block rounded bg-black text-green-300 p-3 text-xs md:text-sm break-all">{createdToken.token}</code>
+                  <p className="text-sm text-black">
+                    请立即保存以下 Bearer Token，页面刷新后将无法再次查看：
+                  </p>
+                  <code className="block rounded bg-black text-green-300 p-3 text-xs md:text-sm break-all">
+                    {createdToken.token}
+                  </code>
                 </div>
               )}
             </CardContent>
@@ -347,7 +395,10 @@ export function PlatformPanel({
             <CardHeader>
               <div className="flex items-center gap-2">
                 <CardTitle>实时连接列表</CardTitle>
-                <HelpTooltip content="显示当前已建立的反向 WebSocket 连接及其心跳状态" position="right" />
+                <HelpTooltip
+                  content="显示当前已建立的反向 WebSocket 连接及其心跳状态"
+                  position="right"
+                />
               </div>
               <CardDescription>连接建立后会自动绑定到对应 OneBot 账号</CardDescription>
             </CardHeader>
@@ -361,7 +412,10 @@ export function PlatformPanel({
               ) : (
                 <div className="space-y-3">
                   {oneBotConnections.map((connection) => (
-                    <div key={connection.connectionId} className="rounded-lg border p-4 bg-card space-y-3">
+                    <div
+                      key={connection.connectionId}
+                      className="rounded-lg border p-4 bg-card space-y-3"
+                    >
                       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
@@ -395,7 +449,9 @@ export function PlatformPanel({
                         </div>
                       </div>
 
-                      <p className="text-sm text-black">最近心跳：{fmtTime(connection.lastHeartbeatAt)}</p>
+                      <p className="text-sm text-black">
+                        最近心跳：{fmtTime(connection.lastHeartbeatAt)}
+                      </p>
                     </div>
                   ))}
                 </div>

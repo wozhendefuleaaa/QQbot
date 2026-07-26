@@ -39,12 +39,12 @@ export type YunzaiTransport = {
     targetId: string,
     targetType: 'user' | 'group',
     segments: MessageSegment[],
-    options?: { replyMsgId?: string; quote?: boolean }
+    options?: { replyMsgId?: string; quote?: boolean },
   ) => Promise<{ messageId: string | null }>;
   recallMessage?: (
     targetId: string,
     messageId: string,
-    targetType: 'user' | 'group'
+    targetType: 'user' | 'group',
   ) => Promise<boolean>;
   getGuildId?: (groupId: string) => string | undefined;
   getGroupMemberInfo?: (groupId: string, userId: string) => Promise<Record<string, unknown> | null>;
@@ -77,7 +77,7 @@ type LegacySend = (
   targetId: string,
   targetType: 'user' | 'group',
   text: string,
-  msgId?: string
+  msgId?: string,
 ) => Promise<void>;
 
 function isLegacySend(value: unknown): value is LegacySend {
@@ -99,7 +99,7 @@ export function createYunzaiEvent(
   messageEvent: YunzaiEventInput,
   botId: string,
   transportOrSend: YunzaiTransport | LegacySend,
-  getGuildId?: (groupId: string) => string | undefined
+  getGuildId?: (groupId: string) => string | undefined,
 ): YunzaiEvent {
   const transport: YunzaiTransport = isLegacySend(transportOrSend)
     ? legacyTransport(transportOrSend)
@@ -147,9 +147,11 @@ export function createYunzaiEvent(
 
   /** e.file：第一个文件段 */
   const fileSeg = unified.find(
-    (s): s is Extract<MessageSegment, { type: 'file' }> => s.type === 'file'
+    (s): s is Extract<MessageSegment, { type: 'file' }> => s.type === 'file',
   );
-  const file = fileSeg ? { name: fileSeg.name || '', fid: fileSeg.fileId || fileSeg.file || '' } : undefined;
+  const file = fileSeg
+    ? { name: fileSeg.name || '', fid: fileSeg.fileId || fileSeg.file || '' }
+    : undefined;
 
   /** e.at / e.atBot：多个 at 以最后一个为准，@到自己算 atBot */
   let at: string | undefined;
@@ -165,7 +167,7 @@ export function createYunzaiEvent(
 
   /** e.source / e.getReply()：引用的消息 */
   const replySeg = unified.find(
-    (s): s is Extract<MessageSegment, { type: 'reply' }> => s.type === 'reply'
+    (s): s is Extract<MessageSegment, { type: 'reply' }> => s.type === 'reply',
   );
   const source: { message_id: string; user_id?: string } | undefined = replySeg
     ? { message_id: replySeg.id, user_id: replySeg.userId }
@@ -216,7 +218,7 @@ export function createYunzaiEvent(
     to: string,
     type: 'user' | 'group',
     message: unknown,
-    options: { quote?: boolean; recallMsg?: number; at?: boolean | string; msgId?: string } = {}
+    options: { quote?: boolean; recallMsg?: number; at?: boolean | string; msgId?: string } = {},
   ) {
     const segments = yunzaiToUnified(message as SegmentType | SegmentType[] | string);
 
@@ -239,14 +241,11 @@ export function createYunzaiEvent(
 
     // data.recallMsg：N 秒后撤回
     if (options.recallMsg && options.recallMsg > 0 && result.messageId && transport.recallMessage) {
-      setTimeout(
-        () => {
-          void transport.recallMessage?.(to, result.messageId as string, type).catch(() => {
-            /* 撤回失败不影响主流程 */
-          });
-        },
-        options.recallMsg * 1000
-      );
+      setTimeout(() => {
+        void transport.recallMessage?.(to, result.messageId as string, type).catch(() => {
+          /* 撤回失败不影响主流程 */
+        });
+      }, options.recallMsg * 1000);
     }
 
     return { message_id: result.messageId || '' };
@@ -446,7 +445,7 @@ export function createYunzaiEvent(
 export function createGuildMessageEvent(
   messageEvent: YunzaiEventInput,
   botId: string,
-  transport: YunzaiTransport | LegacySend
+  transport: YunzaiTransport | LegacySend,
 ): YunzaiEvent {
   const event = createYunzaiEvent(messageEvent, botId, transport);
   event.guild_id = messageEvent.guild_id;
@@ -459,7 +458,7 @@ export function createGuildMessageEvent(
 export function createPrivateMessageEvent(
   messageEvent: YunzaiEventInput,
   botId: string,
-  transport: YunzaiTransport | LegacySend
+  transport: YunzaiTransport | LegacySend,
 ): YunzaiEvent {
   const event = createYunzaiEvent(messageEvent, botId, transport);
   event.message_type = 'private';
@@ -472,7 +471,7 @@ export function createGroupMessageEvent(
   messageEvent: YunzaiEventInput,
   botId: string,
   transport: YunzaiTransport | LegacySend,
-  getGuildId?: (groupId: string) => string | undefined
+  getGuildId?: (groupId: string) => string | undefined,
 ): YunzaiEvent {
   const event = createYunzaiEvent(messageEvent, botId, transport, getGuildId);
   event.message_type = 'group';

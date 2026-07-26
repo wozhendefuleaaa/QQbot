@@ -1,7 +1,14 @@
 import { FormEvent, useCallback, useEffect, useState, useRef } from 'react';
 import { toast } from 'sonner';
 import { api, apiUpload } from '../../services/api';
-import { BotAccount, ChatMessage, Conversation, PeerType, PlatformStatus, QuickReply } from '../../types';
+import {
+  BotAccount,
+  ChatMessage,
+  Conversation,
+  PeerType,
+  PlatformStatus,
+  QuickReply,
+} from '../../types';
 import { useSSE } from '../../hooks/useSSE';
 import { useSwipeBack } from '../../hooks/useSwipe';
 import { AccountNav } from './AccountNav';
@@ -32,23 +39,24 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
   }>({
     targetType: 'user',
     targetId: '',
-    text: ''
+    text: '',
   });
   const [loading, setLoading] = useState(false);
   const [quickReplies, setQuickReplies] = useState<QuickReply[]>([]);
-  
+
   // 移动端视图状态
   const [mobileView, setMobileView] = useState<MobileViewMode>('list');
-  
+
   // 滑动返回手势
-  const { swipeProgress, isSwipingBack, handlers: swipeBackHandlers } = useSwipeBack(
-    () => {
-      if (mobileView === 'chat') {
-        handleBackToList();
-      }
-    },
-    100
-  );
+  const {
+    swipeProgress,
+    isSwipingBack,
+    handlers: swipeBackHandlers,
+  } = useSwipeBack(() => {
+    if (mobileView === 'chat') {
+      handleBackToList();
+    }
+  }, 100);
 
   // 加载所有会话（多账号聚合）
   const loadAllConversations = useCallback(async () => {
@@ -56,7 +64,9 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
       // 获取所有账号的会话
       const allConvs: Conversation[] = [];
       for (const account of accounts) {
-        const result = await api<{ items: Conversation[] }>(`/api/conversations?accountId=${account.id}`);
+        const result = await api<{ items: Conversation[] }>(
+          `/api/conversations?accountId=${account.id}`,
+        );
         allConvs.push(...result.items);
       }
       // 按更新时间排序
@@ -75,7 +85,9 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
     }
 
     try {
-      const result = await api<{ items: Conversation[] }>(`/api/conversations?accountId=${filterAccountId}`);
+      const result = await api<{ items: Conversation[] }>(
+        `/api/conversations?accountId=${filterAccountId}`,
+      );
       setConversations(result.items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
     } catch (error) {
       console.error('加载会话失败:', error);
@@ -85,7 +97,9 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
   // 加载消息
   const loadMessages = useCallback(async (conversationId: string) => {
     try {
-      const result = await api<{ items: ChatMessage[]; hasMore: boolean }>(`/api/conversations/${conversationId}/messages?limit=50`);
+      const result = await api<{ items: ChatMessage[]; hasMore: boolean }>(
+        `/api/conversations/${conversationId}/messages?limit=50`,
+      );
       setMessages(result.items);
       setHasMoreMessages(result.hasMore);
     } catch (error) {
@@ -107,7 +121,7 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
       }
 
       const result = await api<{ items: ChatMessage[]; hasMore: boolean }>(
-        `/api/conversations/${selectedConversation.id}/messages?before=${oldestMessage.createdAt}&limit=50`
+        `/api/conversations/${selectedConversation.id}/messages?before=${oldestMessage.createdAt}&limit=50`,
       );
 
       // 将旧消息插入到前面
@@ -154,7 +168,7 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
           // 检查是否是当前会话的消息
           if (prev.length > 0 && prev[0].conversationId === convId) {
             // 避免重复添加
-            if (prev.some(m => m.id === newMsg.id)) return prev;
+            if (prev.some((m) => m.id === newMsg.id)) return prev;
             return [...prev, newMsg];
           }
           // 如果消息列表为空，也添加
@@ -173,7 +187,7 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
     },
     onConnectionChange: (connected) => {
       console.log('[SSE] 连接状态:', connected ? '已连接' : '已断开');
-    }
+    },
   });
 
   // 选择会话时加载消息
@@ -184,7 +198,7 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
       setSendForm((prev) => ({
         ...prev,
         targetType: selectedConversation.peerType,
-        targetId: selectedConversation.peerId
+        targetId: selectedConversation.peerId,
       }));
     }
   }, [selectedConversation, loadMessages]);
@@ -197,7 +211,8 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
   const doSendMessage = async (text: string) => {
     if (!sendForm.targetId || !text || loading) return;
 
-    const activeAccountId = filterAccountId || (selectedConversation?.accountId) || platformStatus.connectedAccountId;
+    const activeAccountId =
+      filterAccountId || selectedConversation?.accountId || platformStatus.connectedAccountId;
     if (!activeAccountId) {
       toast.error('请先选择一个账号或连接平台');
       return;
@@ -215,7 +230,7 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
       text,
       segments: [{ type: 'text', text }],
       createdAt: new Date().toISOString(),
-      status: 'pending'
+      status: 'pending',
     };
 
     // 乐观更新：先把消息显示出来
@@ -235,16 +250,14 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
           accountId: activeAccountId,
           targetId: sendForm.targetId,
           text: tempMsg.text,
-          targetType: sendForm.targetType
-        })
+          targetType: sendForm.targetType,
+        }),
       });
 
       // 更新消息状态：用服务器返回的真实消息替换临时消息
       if (result.messageStatus === 'sent') {
         setMessages((prev) =>
-          prev.map((m) =>
-            m.id === tempMsgId ? { ...m, status: 'sent' as const } : m
-          )
+          prev.map((m) => (m.id === tempMsgId ? { ...m, status: 'sent' as const } : m)),
         );
       }
 
@@ -255,9 +268,7 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
       }
     } catch (error) {
       setMessages((prev) =>
-        prev.map((m) =>
-          m.id === tempMsgId ? { ...m, status: 'failed' as const } : m
-        )
+        prev.map((m) => (m.id === tempMsgId ? { ...m, status: 'failed' as const } : m)),
       );
       toast.error(`发送失败：${error instanceof Error ? error.message : String(error)}`);
     } finally {
@@ -276,7 +287,7 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
     if (msg) {
       setSendForm((prev) => ({
         ...prev,
-        text: `> ${msg.text.slice(0, 100)}\n----------\n${prev.text}`
+        text: `> ${msg.text.slice(0, 100)}\n----------\n${prev.text}`,
       }));
     }
   };
@@ -292,7 +303,7 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
     // 重新填充发送表单并触发发送
     setSendForm((prev) => ({
       ...prev,
-      text: msg.text
+      text: msg.text,
     }));
 
     // 旧实现靠 document.querySelector('.msg-input-area') 找表单，
@@ -307,7 +318,7 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
 
     try {
       const res = await api<{ success: boolean; message?: string }>(`/api/messages/${messageId}`, {
-        method: 'DELETE'
+        method: 'DELETE',
       });
 
       if (res.success) {
@@ -335,7 +346,10 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
       return;
     }
 
-    if (!platformStatus.connected || platformStatus.connectedAccountId !== selectedConversation.accountId) {
+    if (
+      !platformStatus.connected ||
+      platformStatus.connectedAccountId !== selectedConversation.accountId
+    ) {
       toast.error('平台未连接，无法发送图片');
       return;
     }
@@ -365,7 +379,7 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
           // 保留 image 段，前端才能真正渲染出图而不是显示 [图片] 字样
           segments: [{ type: 'image', fileInfo: data.fileInfo, file: URL.createObjectURL(file) }],
           createdAt: new Date().toISOString(),
-          status: 'sent'
+          status: 'sent',
         };
         setMessages((prev) => [...prev, newMsg]);
         toast.success('图片已发送');
@@ -454,8 +468,8 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
         {/* 会话列表视图 */}
         <div
           className={cn(
-            "absolute inset-0 flex flex-col bg-background transition-transform duration-300 ease-out",
-            mobileView === 'chat' && " -translate-x-full pointer-events-none"
+            'absolute inset-0 flex flex-col bg-background transition-transform duration-300 ease-out',
+            mobileView === 'chat' && ' -translate-x-full pointer-events-none',
           )}
         >
           {/* 移动端头部 */}
@@ -467,7 +481,7 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
             {/* 账号筛选指示器 */}
             {filterAccountId && (
               <div className="text-xs text-black">
-                {accounts.find(a => a.id === filterAccountId)?.name || '已筛选'}
+                {accounts.find((a) => a.id === filterAccountId)?.name || '已筛选'}
               </div>
             )}
           </header>
@@ -477,10 +491,10 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
             <button
               onClick={() => handleSelectAccount(null)}
               className={cn(
-                "flex-shrink-0 px-3 py-1.5 text-xs rounded-full transition-colors",
+                'flex-shrink-0 px-3 py-1.5 text-xs rounded-full transition-colors',
                 !filterAccountId
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted hover:bg-muted/80"
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-muted hover:bg-muted/80',
               )}
             >
               全部
@@ -490,10 +504,10 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
                 key={account.id}
                 onClick={() => handleSelectAccount(account.id)}
                 className={cn(
-                  "flex-shrink-0 px-3 py-1.5 text-xs rounded-full transition-colors",
+                  'flex-shrink-0 px-3 py-1.5 text-xs rounded-full transition-colors',
                   filterAccountId === account.id
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted hover:bg-muted/80"
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted hover:bg-muted/80',
                 )}
               >
                 <span className="flex items-center gap-1">
@@ -524,14 +538,15 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
         <div
           {...swipeBackHandlers}
           className={cn(
-            "absolute inset-0 flex flex-col bg-background transition-transform duration-300 ease-out md:inset-0",
-            "bottom-14 md:bottom-0", // 移动端为底部导航栏留出空间
-            mobileView === 'list' && "translate-x-full pointer-events-none"
+            'absolute inset-0 flex flex-col bg-background transition-transform duration-300 ease-out md:inset-0',
+            'bottom-14 md:bottom-0', // 移动端为底部导航栏留出空间
+            mobileView === 'list' && 'translate-x-full pointer-events-none',
           )}
           style={{
-            transform: mobileView === 'chat' && isSwipingBack
-              ? `translateX(${swipeProgress * 100}%)`
-              : undefined
+            transform:
+              mobileView === 'chat' && isSwipingBack
+                ? `translateX(${swipeProgress * 100}%)`
+                : undefined,
           }}
         >
           {/* 滑动返回指示器 */}
@@ -546,7 +561,12 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
                 stroke="currentColor"
                 viewBox="0 0 24 24"
               >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M15 19l-7-7 7-7"
+                />
               </svg>
             </div>
           )}
@@ -557,7 +577,12 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
               className="flex items-center justify-center w-8 h-8 -ml-1 rounded-lg hover:bg-muted active:scale-95 transition-all"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M15 19l-7-7 7-7"
+                />
               </svg>
             </button>
             <div className="flex-1 min-w-0">
@@ -577,7 +602,12 @@ export function ChatPanel({ accounts, platformStatus }: Props) {
             {selectedConversation && (
               <button className="p-2 rounded-lg hover:bg-muted">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
+                  />
                 </svg>
               </button>
             )}

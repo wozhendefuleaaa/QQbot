@@ -48,7 +48,10 @@ function parseSetArgs(args: unknown[]): { ttlMs: number | null; nx: boolean; xx:
 
 /** 把 glob 转成正则，转义除 `*` `?` 以外的所有元字符 */
 export function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+  const escaped = pattern
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '.*')
+    .replace(/\?/g, '.');
   return new RegExp(`^${escaped}$`);
 }
 
@@ -109,7 +112,8 @@ export class MemoryRedis {
   }
 
   async exists(...keys: string[]): Promise<number> {
-    return keys.flat().filter((k) => this.alive(k) || this.hashes.has(k) || this.sets.has(k)).length;
+    return keys.flat().filter((k) => this.alive(k) || this.hashes.has(k) || this.sets.has(k))
+      .length;
   }
 
   async expire(key: string, seconds: number): Promise<number> {
@@ -190,7 +194,11 @@ export class MemoryRedis {
     return this.hashes.get(key)!;
   }
 
-  async hSet(key: string, field: string | Record<string, unknown>, value?: unknown): Promise<number> {
+  async hSet(
+    key: string,
+    field: string | Record<string, unknown>,
+    value?: unknown,
+  ): Promise<number> {
     const h = this.hash(key);
     if (typeof field === 'object') {
       for (const [f, v] of Object.entries(field)) h.set(f, String(v));
@@ -334,7 +342,7 @@ export class MemoryRedis {
 
   async zAdd(
     key: string,
-    entries: { score: number; value: string } | Array<{ score: number; value: string }>
+    entries: { score: number; value: string } | Array<{ score: number; value: string }>,
   ): Promise<number> {
     const z = this.zset(key);
     const list = Array.isArray(entries) ? entries : [entries];
@@ -400,7 +408,7 @@ export async function createRedisClient(): Promise<unknown> {
       // ioredis 的 CJS/ESM 互操作：default 上才是构造函数
       const Redis = (ioredis.default ?? ioredis) as unknown as new (
         url: string,
-        opts?: Record<string, unknown>
+        opts?: Record<string, unknown>,
       ) => import('ioredis').Redis;
       const client = new Redis(process.env.REDIS_URL, {
         lazyConnect: false,
@@ -466,7 +474,7 @@ export async function createRedisClient(): Promise<unknown> {
       addSystemLog(
         'WARN',
         'plugin',
-        `[云崽] Redis 连接失败，回退到内存实现: ${error instanceof Error ? error.message : String(error)}`
+        `[云崽] Redis 连接失败，回退到内存实现: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }

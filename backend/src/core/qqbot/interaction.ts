@@ -27,7 +27,7 @@ export type InteractionCode = (typeof InteractionCode)[keyof typeof InteractionC
 export async function ackInteraction(
   credentials: BotCredentials,
   interactionId: string,
-  code: InteractionCode = InteractionCode.SUCCESS
+  code: InteractionCode = InteractionCode.SUCCESS,
 ): Promise<boolean> {
   const token = await fetchAccessToken(credentials);
   const res = await fetch(`${BASE}/interactions/${encodeURIComponent(interactionId)}`, {

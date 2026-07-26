@@ -84,7 +84,7 @@ function segmentToPlain(s: MessageSegment, opts: PlainTextOptions): string {
 
 export function toPlainText(
   segments: MessageSegment[] | undefined | null,
-  opts: PlainTextOptions = {}
+  opts: PlainTextOptions = {},
 ): string {
   if (!segments || segments.length === 0) return '';
   return segments.map((s) => segmentToPlain(s, opts)).join('');
@@ -103,7 +103,7 @@ export function toCommandText(segments: MessageSegment[] | undefined | null): st
       s.text
         .replace(/^\s*[＃井#]+\s*/, '#')
         .replace(/^\s*[\\*※＊]+\s*/, '*')
-        .trim()
+        .trim(),
     )
     .join('');
 }

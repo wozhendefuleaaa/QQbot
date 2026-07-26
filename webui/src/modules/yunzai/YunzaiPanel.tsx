@@ -19,13 +19,7 @@ import {
 import { api } from '../../services/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
 type ShimStatus = { file: string; present: boolean };
@@ -59,7 +53,7 @@ function StatusPill({ ok, okText, failText }: { ok: boolean; okText: string; fai
         'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
         ok
           ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
       )}
     >
       {ok ? <CheckCircle2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
@@ -111,8 +105,8 @@ function PackageCard({ pkg }: { pkg: YunzaiPackage }) {
 
         {pkg.hasResources ? (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            带 resources/ 模板目录，渲染出图需要浏览器可用
+            <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />带 resources/
+            模板目录，渲染出图需要浏览器可用
           </p>
         ) : null}
 
@@ -246,7 +240,10 @@ export function YunzaiPanel() {
                         aria-label="已生成"
                       />
                     ) : (
-                      <XCircle className="h-3.5 w-3.5 shrink-0 text-destructive" aria-label="缺失" />
+                      <XCircle
+                        className="h-3.5 w-3.5 shrink-0 text-destructive"
+                        aria-label="缺失"
+                      />
                     )}
                     <span className="truncate">{shim.file}</span>
                   </li>

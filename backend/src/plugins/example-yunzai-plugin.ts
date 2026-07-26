@@ -38,7 +38,7 @@ export class ExampleYunzaiPlugin {
     { reg: '^#at$', fnc: 'atSender', describe: '@发送者' },
     { reg: '^#我的图$', fnc: 'showMyImages', describe: '回显你发的图片' },
     // permission 会被真正校验：非主人执行会被拒绝
-    { reg: '^#示例重启$', fnc: 'restart', describe: '仅主人可用', permission: 'master' }
+    { reg: '^#示例重启$', fnc: 'restart', describe: '仅主人可用', permission: 'master' },
   ];
 
   async hello(e: any): Promise<boolean> {
@@ -54,7 +54,7 @@ export class ExampleYunzaiPlugin {
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
-      second: '2-digit'
+      second: '2-digit',
     });
     await e.reply(`当前时间：${timeStr}`);
     return true;
@@ -70,7 +70,9 @@ export class ExampleYunzaiPlugin {
 
   async sendImage(e: any): Promise<boolean> {
     // segment.image 现在会真正发出图片，而不是 [图片:url] 文本
-    await e.reply(segment.image('https://cdn.jsdelivr.net/gh/twitter/twemoji/assets/72x72/1f916.png'));
+    await e.reply(
+      segment.image('https://cdn.jsdelivr.net/gh/twitter/twemoji/assets/72x72/1f916.png'),
+    );
     return true;
   }
 

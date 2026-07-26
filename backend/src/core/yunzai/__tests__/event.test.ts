@@ -46,7 +46,7 @@ describe('dealMsg 语义', () => {
         author: { id: 'U1' },
       },
       BOT,
-      transport
+      transport,
     );
     expect(e.msg).toBe('#天气 北京');
   });
@@ -63,7 +63,7 @@ describe('dealMsg 语义', () => {
         author: { id: 'U1' },
       },
       BOT,
-      transport
+      transport,
     );
     expect(e.img).toEqual(['https://x.test/a.png', 'https://x.test/b.png']);
   });
@@ -76,7 +76,7 @@ describe('dealMsg 语义', () => {
         author: { id: 'U1' },
       },
       BOT,
-      transport
+      transport,
     );
     expect(e.file).toEqual({ name: 'a.zip', fid: 'FID1' });
   });
@@ -90,7 +90,7 @@ describe('dealMsg 语义', () => {
         author: { id: 'U1' },
       },
       BOT,
-      transport
+      transport,
     );
     expect(e.at).toBe('U3');
     expect(typeof e.at).toBe('string');
@@ -101,7 +101,7 @@ describe('dealMsg 语义', () => {
     const e = createYunzaiEvent(
       { segments: [seg.at(BOT), seg.text('hi')], group_id: 'G1', author: { id: 'U1' } },
       BOT,
-      transport
+      transport,
     );
     expect(e.atBot).toBe(true);
     expect(e.at).toBeUndefined();
@@ -121,7 +121,7 @@ describe('dealMsg 语义', () => {
     const e = createYunzaiEvent(
       { segments: [seg.reply('M0'), seg.text('收到')], author: { id: 'U1' } },
       BOT,
-      transport
+      transport,
     );
     expect(e.source).toEqual({ message_id: 'M0', user_id: undefined });
     await expect(e.getReply!()).resolves.toMatchObject({ raw_message: '原消息' });
@@ -132,7 +132,7 @@ describe('dealMsg 语义', () => {
     const group = createYunzaiEvent(
       { group_id: 'G1', group_name: '测试群', author: { id: 'U1' }, member: { nick: '小明' } },
       BOT,
-      transport
+      transport,
     );
     const priv = createYunzaiEvent({ author: { id: 'U1', username: '小红' } }, BOT, transport);
     expect(group.logText).toBe('[测试群(小明)]');
@@ -155,11 +155,7 @@ describe('e.reply', () => {
 
   it('quote=true 会插入 reply 段', async () => {
     const { transport, sent } = makeTransport();
-    const e = createYunzaiEvent(
-      { id: 'M1', group_id: 'G1', author: { id: 'U1' } },
-      BOT,
-      transport
-    );
+    const e = createYunzaiEvent({ id: 'M1', group_id: 'G1', author: { id: 'U1' } }, BOT, transport);
 
     await e.reply('收到', true);
 
@@ -212,7 +208,7 @@ describe('群别名剥离', () => {
     const e = createYunzaiEvent(
       { group_id: 'G1', segments: [seg.text('小助手天气')], author: { id: 'U1' } },
       BOT,
-      transport
+      transport,
     );
     expect(e.hasAlias).toBe(true);
     expect(e.msg).toBe('天气');
@@ -223,7 +219,7 @@ describe('群别名剥离', () => {
     const e = createYunzaiEvent(
       { group_id: 'G1', segments: [seg.text('天气')], author: { id: 'U1' } },
       BOT,
-      transport
+      transport,
     );
     expect(e.hasAlias).toBe(false);
     expect(e.msg).toBe('天气');

@@ -1,6 +1,13 @@
 import crypto from 'crypto';
 import { Express } from 'express';
-import { appConfig, id, nowIso, openApiTokens, saveOpenApiTokensToDisk, hashToken } from '../../core/store.js';
+import {
+  appConfig,
+  id,
+  nowIso,
+  openApiTokens,
+  saveOpenApiTokensToDisk,
+  hashToken,
+} from '../../core/store.js';
 
 function maskToken(token: string) {
   if (token.length < 10) return '***';
@@ -16,8 +23,8 @@ export function registerOpenApiRoutes(app: Express) {
         name: x.name,
         tokenMasked: maskToken(x.token),
         enabled: x.enabled,
-        createdAt: x.createdAt
-      }))
+        createdAt: x.createdAt,
+      })),
     });
   });
 
@@ -40,7 +47,7 @@ export function registerOpenApiRoutes(app: Express) {
       name,
       token: hashToken(rawToken),
       enabled: true,
-      createdAt: nowIso()
+      createdAt: nowIso(),
     };
 
     openApiTokens.unshift(item);
@@ -50,7 +57,7 @@ export function registerOpenApiRoutes(app: Express) {
       name: item.name,
       token: rawToken,
       enabled: item.enabled,
-      createdAt: item.createdAt
+      createdAt: item.createdAt,
     });
   });
 
@@ -68,7 +75,7 @@ export function registerOpenApiRoutes(app: Express) {
       name: item.name,
       tokenMasked: maskToken(item.token),
       enabled: item.enabled,
-      createdAt: item.createdAt
+      createdAt: item.createdAt,
     });
   });
 

@@ -247,7 +247,7 @@ export const MEDIA_SEGMENT_TYPES = ['image', 'record', 'video', 'file'] as const
 export type MediaSegmentType = (typeof MEDIA_SEGMENT_TYPES)[number];
 
 export function isMediaSegment(
-  seg: MessageSegment
+  seg: MessageSegment,
 ): seg is ImageSegment | RecordSegment | VideoSegment | FileSegment {
   return (MEDIA_SEGMENT_TYPES as readonly string[]).includes(seg.type);
 }
@@ -299,7 +299,10 @@ export const seg = {
   ark: (templateId: number, kv: ArkKV[]): ArkSegment => ({ type: 'ark', templateId, kv }),
   embed: (embed: Omit<EmbedSegment, 'type'>): EmbedSegment => ({ type: 'embed', ...embed }),
   forward: (nodes: ForwardNode[]): ForwardSegment => ({ type: 'forward', nodes }),
-  node: (content: MessageSegment[], extra: Omit<NodeSegment, 'type' | 'content'> = {}): NodeSegment => ({
+  node: (
+    content: MessageSegment[],
+    extra: Omit<NodeSegment, 'type' | 'content'> = {},
+  ): NodeSegment => ({
     type: 'node',
     content,
     ...extra,

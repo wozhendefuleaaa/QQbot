@@ -66,12 +66,14 @@ export type OneBotStatusOverview = {
   activeTokens: number;
 };
 
-export type OneBotAuthResult = {
-  ok: true;
-  token: OneBotTokenRecord;
-  accountId: string;
-} | {
-  ok: false;
-  status: 401 | 403 | 404;
-  error: string;
-};
+export type OneBotAuthResult =
+  | {
+      ok: true;
+      token: OneBotTokenRecord;
+      accountId: string;
+    }
+  | {
+      ok: false;
+      status: 401 | 403 | 404;
+      error: string;
+    };

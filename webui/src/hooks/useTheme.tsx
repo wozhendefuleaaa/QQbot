@@ -37,17 +37,17 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   useEffect(() => {
     // 应用主题到 document
     const root = document.documentElement;
-    
+
     // 为主题切换添加过渡效果
     root.style.transition = 'background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease';
-    
+
     // 添加主题切换类，触发全局过渡效果
     if (theme === 'dark') {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
-    
+
     // 保存到 localStorage
     localStorage.setItem(THEME_STORAGE_KEY, theme);
   }, [theme]);
@@ -80,14 +80,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     toggleTheme,
     setTheme,
     isDark: theme === 'dark',
-    isLight: theme === 'light'
+    isLight: theme === 'light',
   };
 
-  return (
-    <ThemeContext.Provider value={value}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

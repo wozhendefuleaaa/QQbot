@@ -15,12 +15,12 @@ let yunzaiConfig: YunzaiConfig = {
   masterQQ: [],
   adminQQ: [],
   group: {},
-  other: {}
+  other: {},
 };
 
 const permissionConfig: YunzaiPermissionConfig = {
   masterIds: [],
-  adminIds: []
+  adminIds: [],
 };
 
 /**
@@ -35,21 +35,21 @@ export const cfg = {
       groupCD: 0,
       singleCD: 0,
       enable: [],
-      disable: []
+      disable: [],
     };
-    
+
     const groupKey = group_id ? `${bot_id}:${group_id}` : '';
     const botDefaultKey = bot_id ? `${bot_id}:default` : '';
-    
+
     return {
       ...defaultConfig,
       ...(yunzaiConfig.group['default'] || {}),
       ...(yunzaiConfig.group[botDefaultKey] || {}),
       ...(yunzaiConfig.group[group_id] || {}),
-      ...(yunzaiConfig.group[groupKey] || {})
+      ...(yunzaiConfig.group[groupKey] || {}),
     };
   },
-  
+
   /** 获取其他配置 */
   getOther(): Record<string, any> {
     return {
@@ -59,25 +59,25 @@ export const cfg = {
       whiteUser: [],
       blackGroup: [],
       whiteGroup: [],
-      ...yunzaiConfig.other
+      ...yunzaiConfig.other,
     };
   },
-  
+
   /** 获取主人账号映射 */
   get master(): Record<string, string[]> {
     return yunzaiConfig.master;
   },
-  
+
   /** 获取主人QQ列表 */
   get masterQQ(): string[] {
     return yunzaiConfig.masterQQ;
   },
-  
+
   /** 获取机器人账号列表 */
   get uin(): string[] {
     return Object.keys(yunzaiConfig.master);
   },
-  
+
   /** 读取出厂默认配置 config/default_config/<name>.yaml */
   getdefSet(name: string): Record<string, any> {
     return readYamlConfig('default_config', name);
@@ -102,14 +102,14 @@ export const cfg = {
   get bot(): Record<string, any> {
     return readYamlConfig('config', 'bot');
   },
-  
+
   /** 获取所有配置 */
   getAllCfg(name: string): Record<string, any> {
     return {
       ...this.getdefSet(name),
-      ...this.getConfig(name)
+      ...this.getConfig(name),
     };
-  }
+  },
 };
 
 /** YAML 配置缓存，按 mtime 失效 */
@@ -165,10 +165,10 @@ export function initYunzaiConfig(): void {
   const masterEnv = process.env.YUNZAI_MASTER || process.env.MASTER || '';
   const masterQQEnv = process.env.YUNZAI_MASTER_QQ || process.env.MASTER_QQ || '';
   const adminQQEnv = process.env.YUNZAI_ADMIN_QQ || process.env.ADMIN_QQ || '';
-  
+
   const master: Record<string, string[]> = {};
   if (masterEnv) {
-    masterEnv.split(',').forEach(item => {
+    masterEnv.split(',').forEach((item) => {
       const [botId, userId] = item.split(':');
       if (botId && userId) {
         if (!master[botId]) master[botId] = [];
@@ -176,26 +176,36 @@ export function initYunzaiConfig(): void {
       }
     });
   }
-  
+
   // 从 config/config/*.yaml 载入群配置与其他配置
   const groupYaml = readYamlConfig('config', 'group');
   const otherYaml = readYamlConfig('config', 'other');
 
   yunzaiConfig = {
     master,
-    masterQQ: masterQQEnv ? masterQQEnv.split(',').map(id => id.trim()).filter(Boolean) : [],
-    adminQQ: adminQQEnv ? adminQQEnv.split(',').map(id => id.trim()).filter(Boolean) : [],
+    masterQQ: masterQQEnv
+      ? masterQQEnv
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean)
+      : [],
+    adminQQ: adminQQEnv
+      ? adminQQEnv
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean)
+      : [],
     group: groupYaml,
-    other: otherYaml
+    other: otherYaml,
   };
 
   // other.yaml 里的 masterQQ 也计入主人
   if (Array.isArray(otherYaml.masterQQ) && otherYaml.masterQQ.length > 0) {
     yunzaiConfig.masterQQ = Array.from(
-      new Set([...yunzaiConfig.masterQQ, ...otherYaml.masterQQ.map(String)])
+      new Set([...yunzaiConfig.masterQQ, ...otherYaml.masterQQ.map(String)]),
     );
   }
-  
+
   if (appConfig.yunzaiPermission) {
     if (appConfig.yunzaiPermission.masterIds) {
       yunzaiConfig.masterQQ = appConfig.yunzaiPermission.masterIds;
@@ -228,7 +238,7 @@ export function addMaster(userId: string): void {
 }
 
 export function removeMaster(userId: string): void {
-  permissionConfig.masterIds = permissionConfig.masterIds.filter(id => id !== userId);
+  permissionConfig.masterIds = permissionConfig.masterIds.filter((id) => id !== userId);
 }
 
 export function addAdmin(userId: string): void {
@@ -238,16 +248,17 @@ export function addAdmin(userId: string): void {
 }
 
 export function removeAdmin(userId: string): void {
-  permissionConfig.adminIds = permissionConfig.adminIds.filter(id => id !== userId);
+  permissionConfig.adminIds = permissionConfig.adminIds.filter((id) => id !== userId);
 }
 
 export function isMaster(userId: string): boolean {
-  return permissionConfig.masterIds.includes(userId) ||
-         yunzaiConfig.masterQQ.includes(userId);
+  return permissionConfig.masterIds.includes(userId) || yunzaiConfig.masterQQ.includes(userId);
 }
 
 export function isAdmin(userId: string): boolean {
-  return isMaster(userId) ||
-         permissionConfig.adminIds.includes(userId) ||
-         yunzaiConfig.adminQQ.includes(userId);
+  return (
+    isMaster(userId) ||
+    permissionConfig.adminIds.includes(userId) ||
+    yunzaiConfig.adminQQ.includes(userId)
+  );
 }

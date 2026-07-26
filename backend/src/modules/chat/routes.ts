@@ -11,9 +11,15 @@ import {
   recordOutboundMessage,
   scheduleSaveChatDataToDisk,
   setPlatformError,
-  trimMessagesIfNeeded
+  trimMessagesIfNeeded,
 } from '../../core/store.js';
-import { ensureAccountTransportReady, recallPlatformMessage, sendPlatformImageMessage, sendTextMessage, uploadPlatformImage } from '../platform/unified-sender.js';
+import {
+  ensureAccountTransportReady,
+  recallPlatformMessage,
+  sendPlatformImageMessage,
+  sendTextMessage,
+  uploadPlatformImage,
+} from '../platform/unified-sender.js';
 
 export function registerChatRoutes(app: Express) {
   app.get('/api/conversations', (req, res) => {
@@ -87,7 +93,8 @@ export function registerChatRoutes(app: Express) {
     }
 
     let conv = conversations.find(
-      (c) => c.accountId === accountId && c.peerId === targetId && c.peerType === resolvedTargetType
+      (c) =>
+        c.accountId === accountId && c.peerId === targetId && c.peerType === resolvedTargetType,
     );
     if (!conv) {
       conv = appendConversation({
@@ -98,7 +105,7 @@ export function registerChatRoutes(app: Express) {
         peerName: `${resolvedTargetType === 'group' ? '群聊' : '用户'} ${targetId}`,
         lastMessage: '',
         lastInboundMsgId: null,
-        updatedAt: nowIso()
+        updatedAt: nowIso(),
       });
     }
 
@@ -106,7 +113,7 @@ export function registerChatRoutes(app: Express) {
     // 否则 messagesByConversationId 索引会读到过期数据
     const msg = recordOutboundMessage(accountId, conv.id, text, {
       segments: [{ type: 'text', text }],
-      status: 'pending'
+      status: 'pending',
     });
 
     conv.lastMessage = text;
@@ -119,7 +126,7 @@ export function registerChatRoutes(app: Express) {
         targetId,
         text,
         conv.lastInboundMsgId || undefined,
-        resolvedTargetType
+        resolvedTargetType,
       );
       // 更新消息状态为已发送，并记下平台消息 ID（撤回时需要）
       msg.status = 'sent';
@@ -130,7 +137,7 @@ export function registerChatRoutes(app: Express) {
         messageId: msg.id,
         conversationId: conv.id,
         status: result.mode === 'onebot_v11' ? 'sent_to_onebot' : 'sent_to_platform',
-        messageStatus: 'sent'
+        messageStatus: 'sent',
       });
     } catch (error) {
       setPlatformError(error);
@@ -143,7 +150,7 @@ export function registerChatRoutes(app: Express) {
         messageId: msg.id,
         conversationId: conv.id,
         status: 'platform_send_failed',
-        messageStatus: 'failed'
+        messageStatus: 'failed',
       });
     }
   });
@@ -297,7 +304,7 @@ export function registerChatRoutes(app: Express) {
     if (!platformMessageId) {
       res.status(400).json({
         error: '该消息没有平台消息 ID，无法撤回',
-        hint: '通常是段模型上线之前的历史消息，或发送时平台未返回 ID'
+        hint: '通常是段模型上线之前的历史消息，或发送时平台未返回 ID',
       });
       return;
     }
@@ -307,7 +314,7 @@ export function registerChatRoutes(app: Express) {
         account,
         conv.peerId,
         platformMessageId,
-        conv.peerType
+        conv.peerType,
       );
 
       if (result.success) {
@@ -374,7 +381,13 @@ export function registerChatRoutes(app: Express) {
       const fileName = Array.isArray(file) ? file[0].name : file.name;
 
       // 1. 上传图片到 QQ 服务器
-      const uploadResult = await uploadPlatformImage(account, targetId, fileBuffer, fileName, resolvedTargetType);
+      const uploadResult = await uploadPlatformImage(
+        account,
+        targetId,
+        fileBuffer,
+        fileName,
+        resolvedTargetType,
+      );
 
       if (!uploadResult.success || !uploadResult.fileInfo) {
         res.status(500).json({ error: '图片上传失败' });
@@ -382,12 +395,18 @@ export function registerChatRoutes(app: Express) {
       }
 
       // 2. 发送图片消息
-      const sendResult = await sendPlatformImageMessage(account, targetId, uploadResult.fileInfo, resolvedTargetType);
+      const sendResult = await sendPlatformImageMessage(
+        account,
+        targetId,
+        uploadResult.fileInfo,
+        resolvedTargetType,
+      );
 
       if (sendResult.success) {
         // 查找或创建会话
         let conv = conversations.find(
-          (c) => c.accountId === accountId && c.peerId === targetId && c.peerType === resolvedTargetType
+          (c) =>
+            c.accountId === accountId && c.peerId === targetId && c.peerType === resolvedTargetType,
         );
 
         if (!conv) {
@@ -399,7 +418,7 @@ export function registerChatRoutes(app: Express) {
             peerName: targetId,
             lastMessage: '[图片]',
             lastInboundMsgId: null,
-            updatedAt: nowIso()
+            updatedAt: nowIso(),
           });
         } else {
           conv.updatedAt = nowIso();
@@ -409,7 +428,7 @@ export function registerChatRoutes(app: Express) {
         const msg = recordOutboundMessage(accountId, conv.id, '[图片]', {
           segments: [{ type: 'image', fileInfo: uploadResult.fileInfo }],
           status: 'sent',
-          platformMessageId: sendResult.platformMessageId ?? null
+          platformMessageId: sendResult.platformMessageId ?? null,
         });
         conv.lastMessage = '[图片]';
         scheduleSaveChatDataToDisk();

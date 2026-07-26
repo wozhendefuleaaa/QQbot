@@ -10,51 +10,51 @@ import { SegmentType } from './types.js';
  */
 export const segment = {
   text: (text: string): SegmentType => ({ type: 'text', text }),
-  
-  image: (file: string, cache?: boolean, timeout?: number): SegmentType => ({ 
-    type: 'image', 
+
+  image: (file: string, cache?: boolean, timeout?: number): SegmentType => ({
+    type: 'image',
     file,
     cache,
-    timeout
+    timeout,
   }),
-  
-  at: (qq: string | number, name?: string): SegmentType => ({ 
-    type: 'at', 
+
+  at: (qq: string | number, name?: string): SegmentType => ({
+    type: 'at',
     qq: String(qq),
-    name 
+    name,
   }),
-  
-  reply: (id: string | number): SegmentType => ({ 
-    type: 'reply', 
-    id: String(id) 
+
+  reply: (id: string | number): SegmentType => ({
+    type: 'reply',
+    id: String(id),
   }),
-  
+
   face: (id: number): SegmentType => ({ type: 'face', id }),
-  
+
   record: (file: string): SegmentType => ({ type: 'record', file }),
-  
+
   video: (file: string): SegmentType => ({ type: 'video', file }),
-  
-  json: (data: string | object): SegmentType => ({ 
-    type: 'json', 
-    data: typeof data === 'string' ? data : JSON.stringify(data)
+
+  json: (data: string | object): SegmentType => ({
+    type: 'json',
+    data: typeof data === 'string' ? data : JSON.stringify(data),
   }),
-  
+
   xml: (data: string): SegmentType => ({ type: 'xml', data }),
-  
+
   poke: (id: number): SegmentType => ({ type: 'poke', id }),
-  
+
   forward: (id: string): SegmentType => ({ type: 'forward', id }),
-  
+
   node: (data: any[]): SegmentType => ({ type: 'node', data }),
-  
+
   raw: (data: any): SegmentType => ({ type: 'raw', data }),
-  
+
   button: (data: any): SegmentType => ({ type: 'button', data }),
-  
+
   markdown: (data: any): SegmentType => ({ type: 'markdown', data }),
-  
-  file: (file: string, name?: string): SegmentType => ({ type: 'file', file, name })
+
+  file: (file: string, name?: string): SegmentType => ({ type: 'file', file, name }),
 };
 
 /**
@@ -62,11 +62,11 @@ export const segment = {
  */
 export function parseMessageToSegments(text: string): SegmentType[] {
   const segments: SegmentType[] = [];
-  
+
   const atRegex = /<at\s+qq=["']?(\d+)["']?\s*(?:name=["']?([^"']+)["']?)?\s*\/?>/g;
   let lastIndex = 0;
   let match;
-  
+
   while ((match = atRegex.exec(text)) !== null) {
     if (match.index > lastIndex) {
       segments.push({ type: 'text', text: text.slice(lastIndex, match.index) });
@@ -74,11 +74,11 @@ export function parseMessageToSegments(text: string): SegmentType[] {
     segments.push({ type: 'at', qq: match[1], name: match[2] });
     lastIndex = match.index + match[0].length;
   }
-  
+
   if (lastIndex < text.length) {
     segments.push({ type: 'text', text: text.slice(lastIndex) });
   }
-  
+
   return segments.length > 0 ? segments : [{ type: 'text', text }];
 }
 
@@ -89,11 +89,11 @@ export function segmentToText(message: string | SegmentType | SegmentType[]): st
   if (typeof message === 'string') {
     return message;
   }
-  
+
   if (Array.isArray(message)) {
-    return message.map(seg => segmentToString(seg)).join('');
+    return message.map((seg) => segmentToString(seg)).join('');
   }
-  
+
   return segmentToString(message);
 }
 
@@ -180,10 +180,10 @@ export function segmentsToQQOfficial(message: string | SegmentType | SegmentType
   if (typeof message === 'string') {
     return [{ type: 'text', text: message }];
   }
-  
+
   if (Array.isArray(message)) {
-    return message.map(seg => segmentToQQOfficial(seg));
+    return message.map((seg) => segmentToQQOfficial(seg));
   }
-  
+
   return [segmentToQQOfficial(message)];
 }
