@@ -104,7 +104,11 @@ export type PluginRequestEvent = RequestEvent;
 /**
  * 命令权限级别
  */
-export type CommandPermission = 'public' | 'admin' | 'owner';
+/**
+ * 命令权限级别。
+ * `public`/`all` 等价；`master` 是云崽语义的主人权限。
+ */
+export type CommandPermission = 'public' | 'all' | 'admin' | 'owner' | 'master';
 
 /**
  * 命令定义
@@ -126,8 +130,23 @@ export type CommandDefinition = {
   cooldown?: number;
   /** 是否在帮助中隐藏 */
   hidden?: boolean;
+  /**
+   * 只按 pattern 匹配，不把 name 当命令名。
+   * 云崽的 `rule.fnc` 是**方法名**而不是命令名，旧实现把它也注册成命令，
+   * 于是 `{ reg: '^#天气$', fnc: 'weather' }` 会被用户输入 `weather` 意外触发。
+   */
+  patternOnly?: boolean;
+  /**
+   * 处理函数返回 `false` 时是否继续把消息传给后面的插件。
+   * 云崽语义里 `return false` 表示"我没处理"，旧实现无条件中断链路。
+   */
+  passthroughOnFalse?: boolean;
   /** 处理函数 */
-  handler: (args: string[], event: MessageEvent, ctx: PluginContext) => Promise<string | void>;
+  /**
+   * 返回 string 会被自动发送；返回 false 表示未处理（配合 passthroughOnFalse
+   * 可继续传给后面的插件）；返回 void/true 表示已处理。
+   */
+  handler: (args: string[], event: MessageEvent, ctx: PluginContext) => Promise<string | boolean | void>;
 };
 
 /**

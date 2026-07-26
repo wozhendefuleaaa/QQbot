@@ -55,18 +55,24 @@ export interface YunzaiGroup {
   max_member_count?: number;
   guild_id?: string;
   sendMsg: (message: string | SegmentType | SegmentType[]) => Promise<any>;
-  recallMsg?: (messageId: string) => Promise<void>;
+  /** 返回是否撤回成功；平台不支持时为 false（旧版返回 void 且总是"成功"） */
+  recallMsg?: (messageId: string) => Promise<boolean | void>;
   makeForwardMsg?: (messages: any[]) => Promise<any>;
   pickMember: (userId: string) => YunzaiMember;
-  muteMember?: (userId: string, duration: number) => Promise<void>;
-  kickMember?: (userId: string) => Promise<void>;
+  muteMember?: (userId: string, duration?: number) => Promise<boolean | void>;
+  kickMember?: (userId: string) => Promise<boolean | void>;
+  /** 云崽插件常用：拿群成员 Map */
+  getMemberMap?: () => Promise<Map<string, any>>;
+  getInfo?: () => Promise<any>;
 }
 
 export interface YunzaiFriend {
   user_id: string;
   nickname: string;
   sendMsg: (message: string | SegmentType | SegmentType[]) => Promise<any>;
+  recallMsg?: (messageId: string) => Promise<boolean | void>;
   makeForwardMsg?: (messages: any[]) => Promise<any>;
+  getFileUrl?: (fid: string) => Promise<string | null>;
 }
 
 export interface YunzaiMember {
@@ -74,10 +80,15 @@ export interface YunzaiMember {
   nickname: string;
   card?: string;
   role?: 'owner' | 'admin' | 'member';
-  mute?: (duration: number) => Promise<void>;
-  ban?: (duration: number) => Promise<void>;
-  kick?: () => Promise<void>;
+  /** 官方 filtPermission 会先检查 _info 是否就绪，缺失时提示"数据加载中" */
+  _info?: any;
+  is_owner?: boolean;
+  is_admin?: boolean;
+  mute?: (duration: number) => Promise<boolean | void>;
+  ban?: (duration?: number) => Promise<boolean | void>;
+  kick?: () => Promise<boolean | void>;
   sendMsg?: (message: string | SegmentType | SegmentType[]) => Promise<any>;
+  getInfo?: () => Promise<any>;
   info?: any;
 }
 
@@ -90,7 +101,8 @@ export interface YunzaiRuntime {
     call: (key: string, e: any, args?: any) => Promise<any>;
     callAll: (key: string, e: any, args?: any) => Promise<any>;
   };
-  render: (plugin: string, path: string, data?: any, cfg?: any) => Promise<string | boolean | null>;
+  /** 渲染结果：image 段（可直接 reply）、base64 字符串，或 null 表示渲染不可用 */
+  render: (plugin: string, path: string, data?: any, cfg?: any) => Promise<any>;
   initUser: () => Promise<void>;
   uid?: string;
   hasCk?: boolean;
@@ -132,7 +144,7 @@ export interface YunzaiEvent {
   isGroup: boolean;
   isPrivate: boolean;
   atBot?: boolean;
-  atUser?: string[];
+  atUser?: Array<{ id: string; name?: string; avatar?: string }>;
   hasAlias?: boolean;
   self_id?: string;
   isMaster?: boolean;
@@ -152,7 +164,25 @@ export interface YunzaiEvent {
   time?: number;
   guild_id?: string;
   channel_id?: string;
-  at?: boolean;
+  /**
+   * 被 @ 到的 QQ 号（多个以最后一个为准），对齐官方 dealMsg。
+   * 旧版这里是 boolean，导致 `if (e.at) uid = e.at` 这类通用写法全部失效。
+   */
+  at?: string;
+  /** 消息里的全部图片 URL */
+  img?: string[];
+  /** 收到的文件 */
+  file?: { name: string; fid: string };
+  /** 被引用的消息 */
+  source?: { message_id: string; user_id?: string };
+  /** 取回被引用的消息 */
+  getReply?: () => Promise<any>;
+  /** 日志用字符串：[群名(昵称)] / [私聊][昵称(QQ)] */
+  logText?: string;
+  logFnc?: string;
+  isAdminUser?: boolean;
+  /** 平台无关的段数组，插件可直接用来做富媒体处理 */
+  unifiedSegments?: any[];
   log?: {
     info: (...args: any[]) => void;
     warn: (...args: any[]) => void;
@@ -181,7 +211,7 @@ export interface YunzaiEvent {
   isAdmin?: () => boolean;
   isOwner?: () => boolean;
   isGroupAdmin?: () => boolean;
-  isGuild?: () => boolean;
+  isGuild?: boolean | (() => boolean);
 }
 
 // ==================== 插件规则/任务/Handler ====================

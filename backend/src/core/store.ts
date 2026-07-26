@@ -136,6 +136,9 @@ export async function readJsonFile<T>(filePath: string): Promise<T | null> {
 
 export async function writeJsonFile<T>(filePath: string, data: T): Promise<void> {
   await ensureDataDir();
+  // 目标可能不在 dataDir 下（例如 auth 的 USERS_FILE 用的是相对路径），
+  // 所以还要确保自己的父目录存在，否则首次启动写用户数据会 ENOENT。
+  await fs.mkdir(path.dirname(path.resolve(filePath)), { recursive: true });
   const tmpPath = filePath + '.tmp';
   await fs.writeFile(tmpPath, JSON.stringify(data, null, 2), 'utf8');
   await fs.rename(tmpPath, filePath);
@@ -144,6 +147,10 @@ export async function writeJsonFile<T>(filePath: string, data: T): Promise<void>
 export function writeJsonFileSync<T>(filePath: string, data: T): void {
   if (!existsSync(dataDir)) {
     mkdirSync(dataDir, { recursive: true });
+  }
+  const parent = path.dirname(path.resolve(filePath));
+  if (!existsSync(parent)) {
+    mkdirSync(parent, { recursive: true });
   }
   const tmpPath = filePath + '.tmp';
   writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');

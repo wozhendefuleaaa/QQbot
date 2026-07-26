@@ -8,6 +8,7 @@ import { toPlainText } from './message/index.js';
 import { broadcastNewMessage } from '../modules/sse/routes.js';
 import { Message } from '../types.js';
 import { initYunzaiGlobals, createYunzaiBot, createYunzaiEvent } from './yunzai/index.js';
+import type { YunzaiTransport } from './yunzai/event.js';
 import { matchesCronPattern } from './plugin-utils.js';
 import { MessageBuilder } from './qqbot/segment.js';
 import type { MarkdownPayload } from './qqbot/types.js';
@@ -15,7 +16,20 @@ import type { MarkdownPayload } from './qqbot/types.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SRC_PLUGINS_DIR = path.join(__dirname, '..', '..', 'src', 'plugins');
 const DIST_PLUGINS_DIR = path.join(__dirname, '..', 'plugins');
-export const PLUGINS_DIR = existsSync(SRC_PLUGINS_DIR) ? SRC_PLUGINS_DIR : DIST_PLUGINS_DIR;
+
+/**
+ * 内置插件目录。
+ *
+ * 判断依据是**当前模块自己**跑在 src 还是 dist，而不是 src 目录是否存在。
+ * 旧写法只要 `backend/src/plugins` 存在就用它 —— 生产环境下 node 跑的是 dist，
+ * 却会去 import `.ts` 源文件，必然 ERR_MODULE_NOT_FOUND。
+ */
+const runningFromSource = __dirname.split(path.sep).includes('src');
+export const PLUGINS_DIR = runningFromSource
+  ? SRC_PLUGINS_DIR
+  : existsSync(DIST_PLUGINS_DIR)
+    ? DIST_PLUGINS_DIR
+    : SRC_PLUGINS_DIR;
 
 export const defaultConfig: PluginConfig = {
   commandPrefix: '/', allowGroup: true, allowPrivate: true,
@@ -46,19 +60,109 @@ export const sharedYunzaiBot = createYunzaiBot('default', {}, {
 });
 initYunzaiGlobals(sharedYunzaiBot);
 
+/**
+ * 构造云崽事件对象。
+ *
+ * 关键点：transport 的 `sendSegments` 直接接到平台的段发送通道，
+ * 这样 `e.reply(segment.image(url))` 才会真的发出图片。
+ * 旧实现传的是一个纯文本回调，富媒体全部被压成 `[图片:url]` 字面量。
+ */
 export function buildYunzaiMessageEvent(event: MessageEvent, ctx: PluginContext, msgId?: string) {
   const accountId = ctx.getConnectedAccountId() || 'default';
+  const account = accounts.find(a => a.id === accountId);
+  const effectiveMsgId = msgId || event.inboundMsgId || event.message.id;
+
+  const transport: YunzaiTransport = {
+    sendSegments: async (targetId, targetType, segments, options) => {
+      if (!account) {
+        addSystemLog('WARN', 'plugin', '[云崽] 平台未连接，消息未发送');
+        return { messageId: null };
+      }
+      const result = await sendPlatformSegments(account, targetId, segments, {
+        targetType,
+        replyMsgId: options?.replyMsgId ?? effectiveMsgId
+      });
+
+      const conv = conversations.find(
+        c => c.accountId === accountId && c.peerId === targetId && c.peerType === targetType
+      );
+      if (conv) {
+        const outbound = recordOutboundMessage(accountId, conv.id, toPlainText(segments), {
+          segments,
+          status: result.success ? 'sent' : 'failed',
+          platformMessageId: result.platformMessageId
+        });
+        broadcastNewMessage(conv.id, outbound);
+      }
+      return { messageId: result.platformMessageId };
+    },
+
+    recallMessage: async (targetId, messageId, targetType) => {
+      if (!account) return false;
+      const { recallPlatformMessage } = await import('../modules/platform/unified-sender.js');
+      const result = await recallPlatformMessage(account, targetId, messageId, targetType);
+      return result.success;
+    },
+
+    getGroupMemberInfo: async (groupId, userId) => {
+      if (account?.platformType !== 'onebot_v11') return null;
+      const { getGroupMemberInfo } = await import('../modules/onebot/actions.js');
+      return (await getGroupMemberInfo(account.id, groupId, userId)) as Record<string, unknown> | null;
+    },
+
+    getGroupMemberList: async (groupId) => {
+      if (account?.platformType !== 'onebot_v11') return [];
+      const { getGroupMemberList } = await import('../modules/onebot/actions.js');
+      return ((await getGroupMemberList(account.id, groupId)) ?? []) as Array<Record<string, unknown>>;
+    },
+
+    setGroupBan: async (groupId, userId, duration) => {
+      if (!account) return false;
+      if (account.platformType === 'onebot_v11') {
+        const { setGroupBan } = await import('../modules/onebot/actions.js');
+        return setGroupBan(account.id, groupId, userId, duration);
+      }
+      const { muteGroupMember } = await import('../modules/platform/gateway-group.js');
+      const result = await muteGroupMember(account, groupId, userId, duration);
+      return result.success;
+    },
+
+    setGroupKick: async (groupId, userId) => {
+      if (!account) return false;
+      if (account.platformType === 'onebot_v11') {
+        const { setGroupKick } = await import('../modules/onebot/actions.js');
+        return setGroupKick(account.id, groupId, userId);
+      }
+      const { kickGroupMember } = await import('../modules/platform/gateway-group.js');
+      const result = await kickGroupMember(account, groupId, userId);
+      return result.success;
+    },
+
+    getMessage: async (messageId) => {
+      if (account?.platformType !== 'onebot_v11') return null;
+      const { getMsg } = await import('../modules/onebot/actions.js');
+      return (await getMsg(account.id, messageId)) as Record<string, unknown> | null;
+    }
+  };
+
   const yunzaiEvent = createYunzaiEvent(
     {
       author: { id: event.senderId, username: event.senderName || '' },
-      content: event.message.text, group_id: event.groupId, id: event.message.id,
-      message_id: event.message.id, group_name: event.groupId || '',
+      content: event.message.text,
+      segments: event.segments ?? event.message.segments,
+      group_id: event.groupId,
+      guild_id: event.guildId,
+      channel_id: event.peerType === 'channel' ? event.groupId : undefined,
+      id: effectiveMsgId,
+      message_id: effectiveMsgId,
+      group_name: event.groupId || '',
+      self_id: accountId,
       member: { nick: event.senderName || '', roles: [] }
     },
     accountId,
-    async (targetId, targetType, text) => { await ctx.sendMessage(targetId, targetType, text || ''); }
+    transport
   );
-  yunzaiEvent.message_id = msgId || event.message.id;
+  yunzaiEvent.message_id = effectiveMsgId;
   return yunzaiEvent;
 }
 

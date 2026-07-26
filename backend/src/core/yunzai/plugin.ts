@@ -139,13 +139,17 @@ export class YunzaiPlugin {
   }
   
   /**
-   * 渲染图片
+   * 渲染图片。返回 image 段，可直接 `this.reply(await this.renderImg(...))`。
+   *
+   * 事件上没有 runtime 时（例如定时任务里调用）直接走渲染器，
+   * 旧实现在这种情况下返回 false，等于渲染永远不可用。
    */
-  async renderImg(plugin: string, tpl: string, data: any, cfg: any): Promise<any> {
+  async renderImg(plugin: string, tpl: string, data: any = {}, cfg: any = {}): Promise<any> {
     if (this.e?.runtime?.render) {
       return this.e.runtime.render(plugin, tpl, data, { ...cfg, e: this.e });
     }
-    return false;
+    const { renderTemplate } = await import('./renderer.js');
+    return renderTemplate(plugin, tpl, data, { ...cfg, e: this.e });
   }
 }
 

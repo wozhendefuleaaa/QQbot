@@ -24,6 +24,7 @@ import {
   cleanupTmpFiles
 } from './store.js';
 import { loadAllPlugins } from './plugin-manager.js';
+import { ensureYunzaiRoot, closeRenderer } from './yunzai/index.js';
 import { registerAccountRoutes } from '../modules/accounts/routes.js';
 import { registerChatRoutes } from '../modules/chat/routes.js';
 import { registerConfigRoutes } from '../modules/config/routes.js';
@@ -207,6 +208,15 @@ async function bootstrap() {
   // 初始化默认管理员账户
   await initializeDefaultAdmin();
 
+  // 物化云崽运行时根目录（lib 垫片 + 默认配置），
+  // 这是真实 Yunzai 插件包 `import '../../../lib/plugins/plugin.js'` 能解析的前提
+  try {
+    const root = await ensureYunzaiRoot();
+    addSystemLog('INFO', 'plugin', `云崽运行时根目录: ${root}`);
+  } catch (error) {
+    addSystemLog('ERROR', 'plugin', `云崽运行时初始化失败: ${error}`);
+  }
+
   // 加载插件
   try {
     await loadAllPlugins();
@@ -275,10 +285,12 @@ async function setupProcessExitHooks() {
 
   // SIGINT/SIGTERM 同步阻塞，确保 flush 完成后再 exit
   process.on('SIGINT', () => {
+    void closeRenderer();
     flushAndExit('SIGINT');
   });
 
   process.on('SIGTERM', () => {
+    void closeRenderer();
     flushAndExit('SIGTERM');
   });
 

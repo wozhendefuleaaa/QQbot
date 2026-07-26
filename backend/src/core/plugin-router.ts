@@ -1,5 +1,6 @@
 import { Plugin, PluginConfig, MessageEvent, CommandDefinition, CommandPermission } from './plugin-types.js';
 import { addSystemLog, appConfig, platformStatus } from './store.js';
+import { isMaster as yunzaiIsMaster } from './yunzai/config.js';
 import type { NoticeEvent, RequestEvent } from '../types.js';
 import {
   pluginConfig, loadedPlugins, sharedYunzaiBot, commandCooldowns, setHelpCommandCache,
@@ -17,11 +18,51 @@ function isPluginDisabled(pluginId: string, accountId: string | null, groupId: s
   return disabledList.includes(pluginId);
 }
 
-function checkPermission(permission: CommandPermission, senderId: string, config: PluginConfig): boolean {
-  if (permission === 'public') return true;
-  if (permission === 'admin') return config.adminUserIds.includes(senderId) || (config.ownerIds?.includes(senderId) ?? false);
-  if (permission === 'owner') return config.ownerIds?.includes(senderId) ?? false;
-  return true;
+/**
+ * 权限判定。语义对齐云崽 `loader.js` 的 `filtPermission`：
+ *  - master：仅主人
+ *  - owner ：群主（群聊场景）
+ *  - admin ：群管理员或主人
+ *  - all/public：所有人
+ *
+ * 此前 `convertYunzaiPlugin` 根本不读 `rule.permission`，命令一律按 public 处理，
+ * **任何用户都能执行主人命令**。
+ */
+function checkPermission(
+  permission: CommandPermission,
+  senderId: string,
+  config: PluginConfig,
+  event?: MessageEvent
+): { allowed: boolean; reason?: string } {
+  if (permission === 'public' || permission === 'all') return { allowed: true };
+
+  const isMaster = yunzaiIsMaster(senderId) || (config.ownerIds?.includes(senderId) ?? false);
+
+  if (permission === 'master') {
+    return isMaster ? { allowed: true } : { allowed: false, reason: '暂无权限，只有主人才能操作' };
+  }
+
+  // 主人绕过群维度的权限检查
+  if (isMaster) return { allowed: true };
+
+  if (permission === 'owner') {
+    if (!event?.isGroup) return { allowed: false, reason: '暂无权限，只有群主才能操作' };
+    const role = (event.message as { senderRole?: string } | undefined)?.senderRole;
+    return role === 'owner'
+      ? { allowed: true }
+      : { allowed: false, reason: '暂无权限，只有群主才能操作' };
+  }
+
+  if (permission === 'admin') {
+    if (config.adminUserIds.includes(senderId)) return { allowed: true };
+    if (!event?.isGroup) return { allowed: false, reason: '暂无权限，只有管理员才能操作' };
+    const role = (event.message as { senderRole?: string } | undefined)?.senderRole;
+    return role === 'admin' || role === 'owner'
+      ? { allowed: true }
+      : { allowed: false, reason: '暂无权限，只有管理员才能操作' };
+  }
+
+  return { allowed: true };
 }
 
 function checkCooldown(cmdName: string, senderId: string, cooldown: number | undefined): { allowed: boolean; remaining: number } {
@@ -94,8 +135,9 @@ async function handleCommand(
     if (cmd.pattern) {
       const regex = typeof cmd.pattern === 'string' ? new RegExp(cmd.pattern) : cmd.pattern;
       if (regex.test(text)) {
-        if (!checkPermission(cmd.permission || 'public', event.senderId, pluginConfig)) {
-          await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', '⚠️ 您没有权限执行此命令');
+        const perm = checkPermission(cmd.permission || 'public', event.senderId, pluginConfig, event);
+        if (!perm.allowed) {
+          await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', `⚠️ ${perm.reason || '您没有权限执行此命令'}`);
           return true;
         }
         const cooldownCheck = checkCooldown(cmd.name, event.senderId, cmd.cooldown);
@@ -106,6 +148,9 @@ async function handleCommand(
         const args = text.split(/\s+/).filter(Boolean);
         try {
           const result = await cmd.handler(args, event, ctx);
+          // 云崽语义：fnc 返回 false 表示"我没处理"，应继续传给后面的插件。
+          // 旧实现无条件 return true，后续插件永远收不到消息。
+          if (result === false && cmd.passthroughOnFalse) continue;
           if (typeof result === 'string' && result) {
             await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', result);
           }
@@ -118,6 +163,9 @@ async function handleCommand(
       }
     }
 
+    // 云崽命令的 name 是方法名，不是命令名，只走 pattern 匹配
+    if (cmd.patternOnly) continue;
+
     for (const name of [cmd.name, ...(cmd.aliases || [])]) {
       const cmdWithPrefix = `${prefix}${name}`;
       let matched = false;
@@ -126,8 +174,9 @@ async function handleCommand(
       else if (text === name || text.startsWith(`${name} `)) { matched = true; argsStartIndex = name.length; }
       if (!matched) continue;
 
-      if (!checkPermission(cmd.permission || 'public', event.senderId, pluginConfig)) {
-        await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', '⚠️ 您没有权限执行此命令');
+      const perm = checkPermission(cmd.permission || 'public', event.senderId, pluginConfig, event);
+      if (!perm.allowed) {
+        await ctx.sendMessage(event.isGroup ? event.groupId || '' : event.senderId, event.isGroup ? 'group' : 'user', `⚠️ ${perm.reason || '您没有权限执行此命令'}`);
         return true;
       }
       const cooldownCheck = checkCooldown(cmd.name, event.senderId, cmd.cooldown);
