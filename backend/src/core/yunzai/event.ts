@@ -12,7 +12,7 @@ import { cfg } from './config.js'
  */
 function parseMessageToSegments(text: string): SegmentType[] {
   const segments: SegmentType[] = []
-  let remaining = text
+  const remaining = text
   
   // 匹配 @用户 和 @[昵称](qq) 格式
   const atRegex = /@\[([^\]]*)\]\((\d+)\)|@(\d+)/g

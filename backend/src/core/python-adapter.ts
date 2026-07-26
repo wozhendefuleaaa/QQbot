@@ -44,7 +44,7 @@ interface PythonPluginProcess {
   process: ChildProcess;
   pluginId: string;
   pluginPath: string;
-  pendingRequests: Map<string, { resolve: Function; reject: Function; timeout: NodeJS.Timeout }>;
+  pendingRequests: Map<string, { resolve: (value: unknown) => void; reject: (reason?: unknown) => void; timeout: NodeJS.Timeout }>;
   initialized: boolean;
   meta?: PythonPluginMeta;
 }
@@ -395,16 +395,18 @@ function handlePythonResponse(pluginId: string, data: string, ctx?: PluginContex
       }
       
       switch (message.method) {
-        case 'send_message':
+        case 'send_message': {
           const params = message.params || {};
           context.sendMessage(params.targetId, params.targetType, params.text).catch(err => {
             addSystemLog('ERROR', 'plugin', `Python 插件发送消息失败: ${err}`);
           });
           break;
-        case 'log':
+        }
+        case 'log': {
           const logParams = message.params || {};
           addSystemLog((logParams.level || 'info').toUpperCase() as 'INFO' | 'WARN' | 'ERROR', 'plugin', `[${pluginId}] ${logParams.message || ''}`);
           break;
+        }
         default:
           addSystemLog('WARN', 'plugin', `未知的 Python 插件事件: ${message.method}`);
       }

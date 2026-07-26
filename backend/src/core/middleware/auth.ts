@@ -12,6 +12,7 @@ function isPasswordChangeAllowedPath(req: Request): boolean {
 
 // 扩展 Express Request 类型
 declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- Express 类型扩展只能用 namespace
   namespace Express {
     interface Request {
       user?: User;

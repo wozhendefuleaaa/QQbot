@@ -285,7 +285,9 @@ export function isYunzaiPlugin(pluginModule: any): boolean {
   if (typeof pluginModule === 'function') {
     try {
       if (pluginModule.prototype instanceof YunzaiPlugin) return true;
-    } catch {}
+    } catch {
+      /* 无 prototype 的值（箭头函数、普通对象）走下面的特征检查 */
+    }
     // 也检查 rule 特征（非继承类自有定义）
     const proto = pluginModule.prototype;
     if (proto?.rule && Array.isArray(proto.rule)) return true;
@@ -487,7 +489,7 @@ export function matchRule(message: string, rule: YunzaiRule): boolean {
  */
 export async function executePluginCommand(
   plugin: YunzaiPlugin,
-  handler: string | Function,
+  handler: string | ((...args: unknown[]) => unknown),
   event: YunzaiEvent
 ): Promise<any> {
   const fn = typeof handler === 'string' ? (plugin as any)[handler] : handler

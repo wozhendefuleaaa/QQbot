@@ -28,10 +28,10 @@ pnpm-debug.log*
 _ref/
 plans/
 
-# test files
-# （取消忽略__tests__目录，保留*.test.ts/*.spec.ts可选过滤，但本轮改进要提交测试文件）
-*.test.ts
-*.spec.ts
+# test build artifacts (源码中的 *.test.ts / *.spec.ts 必须提交)
+**/dist/**/*.test.js
+**/dist/**/*.spec.js
+coverage/
 
 # dev artifacts
 dogfood-output/
@@ -53,3 +53,6 @@ test-plugins/
 
 # embedded git repos
 backend/plugins/wawa-plugin/
+
+# TS incremental build info
+*.tsbuildinfo

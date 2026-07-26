@@ -67,7 +67,9 @@ async function sendRequest(
   let code: number | undefined;
   try {
     code = JSON.parse(detail)?.code;
-  } catch {}
+  } catch {
+    /* 错误响应体不是 JSON，保持 code 未定义 */
+  }
 
   const parsed = parseApiError(res.status, code, detail);
 
@@ -345,7 +347,9 @@ export async function recallMessage(
   let code: number | undefined;
   try {
     code = JSON.parse(detail)?.code;
-  } catch {}
+  } catch {
+    /* 错误响应体不是 JSON，保持 code 未定义 */
+  }
 
   // 可重试的错误
   if (code === 306003 || code === 306005 || code === 306010) {

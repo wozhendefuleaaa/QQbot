@@ -14,7 +14,7 @@ let yunzaiConfig: YunzaiConfig = {
   other: {}
 };
 
-let permissionConfig: YunzaiPermissionConfig = {
+const permissionConfig: YunzaiPermissionConfig = {
   masterIds: [],
   adminIds: []
 };

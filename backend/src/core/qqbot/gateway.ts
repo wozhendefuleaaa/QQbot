@@ -149,7 +149,9 @@ export class GatewayClient {
     if (this.ws) {
       try {
         this.ws.close(1000, 'Client disconnect');
-      } catch {}
+      } catch {
+        /* 关闭已失效的 socket 时报错可忽略 */
+      }
       this.ws = null;
     }
   }
@@ -253,7 +255,9 @@ export class GatewayClient {
     if (this.ws) {
       try {
         this.ws.close(4000, error.message);
-      } catch {}
+      } catch {
+        /* 关闭已失效的 socket 时报错可忽略 */
+      }
     }
   }
 

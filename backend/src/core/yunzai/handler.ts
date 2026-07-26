@@ -4,10 +4,16 @@
 
 import { addSystemLog } from '../store.js';
 
+/**
+ * Handler 回调签名。云崽的 handler 形如
+ * `async (e, args, reject) => any`，第一个参数是事件对象。
+ */
+export type HandlerFn = (...args: any[]) => any;
+
 /** Handler 事件存储 */
 const handlerEvents: Record<string, Array<{
   priority: number;
-  fn: Function;
+  fn: HandlerFn;
   ns: string;
   self: any;
   key: string;
@@ -20,7 +26,7 @@ export const Handler = {
   /**
    * 添加事件处理器
    */
-  add(cfg: { ns: string; fn: Function; self?: any; priority?: number; key?: string; event?: string }): void {
+  add(cfg: { ns: string; fn: HandlerFn; self?: any; priority?: number; key?: string; event?: string }): void {
     const key = cfg.key || cfg.event;
     if (!key || !cfg.fn) return;
     
@@ -102,7 +108,7 @@ export const Handler = {
   /**
    * 获取指定key的所有处理器
    */
-  get(key: string): Array<{ priority: number; fn: Function; ns: string; self: any; key: string }> {
+  get(key: string): Array<{ priority: number; fn: HandlerFn; ns: string; self: any; key: string }> {
     return handlerEvents[key] ? [...handlerEvents[key]] : [];
   },
   
